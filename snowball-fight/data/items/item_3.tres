@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://script/data/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = 3
+displayName = "Ice Ball"
+description = "Freezing the enemies for 7 sec."
+price = 8
+uses = 2
+kind = 0
+shop = "item"
+damage = 0
+damageMultiplier = 0.5
+status = "frozen"
+statusDuration = 6.5

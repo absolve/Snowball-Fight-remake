@@ -1,0 +1,22 @@
+[gd_resource type="SpriteFrames" load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/sprites/hyo0.png" id="t0"]
+[ext_resource type="Texture2D" path="res://assets/sprites/hyo1.png" id="t1"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("t0")
+}],
+"loop": false,
+"name": &"groggy",
+"speed": 5.0}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("t1")
+}],
+"loop": false,
+"name": &"frozen",
+"speed": 5.0
+}]

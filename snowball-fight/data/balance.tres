@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="BalanceData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://script/data/balance_data.gd" id="1_balance"]
+
+[resource]
+script = ExtResource("1_balance")
+heroHp = 106
+heroDamage = 12
+specialDamage = 24
+manaMax = 36
+manaFastThreshold = 10
+manaGainFast = 2
+manaGainSlow = 1
+specialTier1Mana = 12
+specialTier2Mana = 24
+specialTier3Mana = 36
+chargeMax = 22
+chargePerLevel = 3
+chargeLevels = 8
+chargeFullSeconds = 2.2
+columnWidth = 10
+enemyRowOffset = 10
+heroY = 166
+heroColumnMin = 2
+heroColumnMax = 23
+enemyColumnMin = 2
+enemyColumnMax = 22
+enemyRowMin = 1
+enemyRowMax = 7
+bossRow = 6
+maxEnemies = 4
+hitColumnTolerance = 1
+bossCritBonus = 5
+rockDamage = 19
+freezeDamageDivisor = 2
+heavyDamageMultiplier = 2.0
+healFraction = 0.333333
+manaItemGain = 10
+bagSlots = 5
+tickSeconds = 0.1
+heroStatusSeconds = 2.0
+groggySeconds = 7.0
+frozenSeconds = 6.5
+heavyGroggySeconds = 7.5
+specialFreezeSeconds = 6.5
+specialGroggySeconds = 8.0
+fireCycleSmall = 1.8
+fireCycleLarge = 2.1
+fireChance = 0.666667
+moveCooldownEnemy = 2.0
+moveCooldownBoss = 1.5
+throwAnimSeconds = 0.3
+hitFlashSeconds = 0.4
+deathAnimSeconds = 1.0
+stageIntroSeconds = 2.0
+victoryAnimSeconds = 5.1
+defeatAnimSeconds = 10.1
+specialCutsceneSeconds = 9.6
+goldWinBase = 5
+goldWinPerSchool = 6
+goldWinRandom = 7
+goldLose = 3
+firstStage = 11
+finalStage = 44

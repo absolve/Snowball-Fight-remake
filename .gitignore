@@ -1,25 +1,62 @@
-# Godot 4.2+ specific ignores
-~*.dll
+# ============================================================================
+# Snowball Fight remake —— 不该进仓库的文件
+#
+# 原则：凡是「能用命令重新生成」或「只属于本机」的，都忽略；
+#       能重建的数据表 / 场景 / 脚本 / 素材一律提交。
+# ============================================================================
 
-# Godot 4+ specific ignores
+# ---------- Godot：导入缓存与编辑器状态 ----------
+# .godot/ 是导入缓存（贴图压缩结果、UID 映射、编辑器布局），几十 MB 且随时可重建。
+# 换机器 / 改文件名后如果行为诡异，删掉它让引擎重新导入即可。
 .godot/
-.nomedia
-
-# Godot-specific ignores
 .import/
 export.cfg
 export_credentials.cfg
-*.tmp
 
-# Imported translations (automatically generated from CSV files)
+# 从 i18n/strings.csv 自动导出的翻译（每次导入都会重建）
 *.translation
 
-# Mono-specific ignores
+# ---------- 导出产物 ----------
+build/
+export/
+*.exe
+*.pck
+*.zip
+
+# ---------- Mono / .NET ----------
 .mono/
 data_*/
 mono_crash.*.json
 
-# Export outputs
-*.exe
-# Uncomment if your project does not version PCK files as runtime dependencies.
-# *.pck
+# ---------- 临时脚手架 ----------
+# 调试/截图用的临时场景与脚本（命名以 _ 开头，跑完就删，不参与版本管理）
+snowball-fight/_*.gd
+snowball-fight/_*.tscn
+
+# ---------- 本地存档 ----------
+# 存档其实写在系统用户目录（user://）里，正常不会跑到仓库中；
+# 这一条是防止手动拷进来后被误提交。
+save.cfg
+settings.cfg
+
+# ---------- 系统 / 编辑器 ----------
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+__pycache__/
+*.pyc
+
+# ============================================================================
+# 版权素材（需要你自己决定）
+#
+# snowball-fight/assets/sprites/ 与 assets/audio/ 里的 111 张 PNG + 8 个 WAV
+# 是原版商业游戏《SnowBall Fight》的资源，**不是本项目原创**。
+# 仓库默认提交它们（否则 clone 下来跑不起来），仅供本地开发与学习；
+# 如果要在 GitHub 公开发布而不想分发原作素材，取消下面两行的注释，
+# 并在 README 里说明「素材需自行从原版 jar 解包」。
+# 发布前请替换成自己重绘/重录的素材（见 snowball-fight/assets/README.md）。
+# ----------------------------------------------------------------------------
+# snowball-fight/assets/sprites/
+# snowball-fight/assets/audio/

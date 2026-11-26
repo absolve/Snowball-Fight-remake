@@ -1,0 +1,20 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://script/player/player.gd" id="1_player"]
+[ext_resource type="SpriteFrames" path="res://assets/frames/player_frames.tres" id="2_frames"]
+[ext_resource type="SpriteFrames" path="res://assets/frames/status_frames.tres" id="3_status"]
+
+[node name="Player" type="Node2D"]
+position = Vector2(120, 166)
+script = ExtResource("1_player")
+
+[node name="sprite" type="AnimatedSprite2D" parent="."]
+sprite_frames = ExtResource("2_frames")
+animation = &"idle"
+autoplay = "idle"
+centered = false
+
+[node name="statusIcon" type="AnimatedSprite2D" parent="."]
+visible = false
+sprite_frames = ExtResource("3_status")
+centered = false

@@ -1,0 +1,53 @@
+keys,en,zh_CN
+HINT_CONTROLS,A/D MOVE · SPACE CHARGE · ↓ SPECIAL · 3 ITEM · F2 LANG,A/D 移动 · 空格蓄力 · ↓ 必杀 · 3 道具 · F2 语言
+HINT_STAGE,STAGE %s,第 %s 关
+HINT_TITLE,PRESS ENTER,按回车键
+HINT_VILLAGE,ARROWS MOVE · ENTER SELECT,方向键移动 · 回车确认
+HINT_SHOP,←→ ITEM  ↑↓ BUY/EXIT  ENTER  ESC,←→ 选商品  ↑↓ 买/走  回车  ESC
+MSG_CLEAR,CLEAR!,通关！
+MSG_DEFEAT,YOU LOSE,失败
+MSG_NO_ITEM,NO ITEM,没有道具
+MSG_NO_MANA,NOT ENOUGH MANA,魔力不足
+MSG_SPECIAL,SPECIAL!,必杀！
+MSG_BAG_FULL,BAG IS FULL,背包已满
+MSG_DUP_ITEM,ALREADY OWNED,已有该道具
+MSG_NOT_ENOUGH_GOLD,NOT ENOUGH GOLD,金币不足
+MSG_GOLD_GAIN,+%d GOLD,+%d 金币
+MSG_ALL_CLEAR,ALL CLEAR!,全部通关！
+MSG_NO_SAVE,NO SAVE DATA,没有存档
+STATUS_GROGGY,GROGGY,眩晕
+STATUS_FROZEN,FROZEN,冰冻
+STATUS_CURED,NEGATIVE STATUS CLEARED,负面状态已解除
+HUD_GOLD,GOLD,金币
+ITEM_1,Groggy Ball,眩晕雪球
+ITEM_1_DESC,Groggy the enemy for 7 sec,使敌人眩晕 7 秒
+ITEM_2,Rock,石头
+ITEM_2_DESC,Heavy hit: 19 damage,重击：固定 19 点伤害
+ITEM_3,Ice Ball,冰球
+ITEM_3_DESC,Freeze the enemy for 6.5 sec,冰冻敌人 6.5 秒
+ITEM_4,Heavy Ball,重球
+ITEM_4_DESC,Double damage + accuracy down,双倍伤害并降低敌人准度
+ITEM_5,Candy,糖果
+ITEM_5_DESC,Recover 33% HP,回复 33% 生命
+ITEM_6,Mana Potion,魔力药水
+ITEM_6_DESC,Gain 10 mana,增加 10 点魔力
+ITEM_7,Big Candy,大糖果
+ITEM_7_DESC,Full recovery,生命全满
+ITEM_8,Antidote,解毒剂
+ITEM_8_DESC,Cure status + recover 33% HP,解除负面状态并回复 33% 生命
+SHOP_ITEM,ITEM SHOP,道具店
+SHOP_DRUG,DRUGSTORE,药妆店
+MENU_NEW_GAME,NEW GAME,新游戏
+MENU_CONTINUE,SAVED GAME,继续游戏
+MENU_SETTINGS,SETTINGS,设置
+SETTINGS_LANG,LANGUAGE,语言
+SETTINGS_SOUND,SOUND,音效
+SETTINGS_ON,ON,开
+SETTINGS_OFF,OFF,关
+SETTINGS_HINT,UP/DOWN SELECT · LEFT/RIGHT CHANGE · ENTER BACK,上下选择 · 左右修改 · 回车返回
+SCHOOL_1,Eastern Boys,东区少年
+SCHOOL_2,Southern Boys,南区少年
+SCHOOL_3,Western Boys,西区少年
+SCHOOL_4,Northern Boys,北区少年
+SCHOOL_CHALLENGE,%s challenged you!,%s 向你发起挑战！
+VILLAGE_NO_ADMITTANCE,NO ADMITTANCE,禁止入内

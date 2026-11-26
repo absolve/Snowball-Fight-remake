@@ -1,0 +1,208 @@
+[gd_scene format=3 uid="uid://coalvowmxk136"]
+
+[ext_resource type="Script" uid="uid://7y1mxnw47814" path="res://script/village/village.gd" id="1_village"]
+[ext_resource type="Texture2D" uid="uid://xvysdct083nd" path="res://assets/sprites/village.png" id="2_map"]
+[ext_resource type="Texture2D" uid="uid://palja3dhhp42" path="res://assets/sprites/hero_icon.png" id="3_hero"]
+[ext_resource type="Texture2D" uid="uid://bam4t3yynwt16" path="res://assets/sprites/shop1.png" id="4_shop"]
+[ext_resource type="Texture2D" uid="uid://b7xv2skgrjn3d" path="res://assets/sprites/school.png" id="5_lock"]
+
+[node name="Village" type="Node2D" unique_id=191486993]
+script = ExtResource("1_village")
+
+[node name="background" type="Sprite2D" parent="." unique_id=600247911]
+texture = ExtResource("2_map")
+centered = false
+
+[node name="lockNorthern" type="Sprite2D" parent="." unique_id=166853511]
+visible = false
+position = Vector2(38, 154)
+texture = ExtResource("5_lock")
+
+[node name="lockWestern" type="Sprite2D" parent="." unique_id=1657077798]
+visible = false
+position = Vector2(98, 212)
+texture = ExtResource("5_lock")
+
+[node name="lockSouthern" type="Sprite2D" parent="." unique_id=1729909586]
+visible = false
+position = Vector2(156, 212)
+texture = ExtResource("5_lock")
+
+[node name="flagNorthern" type="ColorRect" parent="." unique_id=721890220]
+visible = false
+offset_left = 34.0
+offset_top = 126.0
+offset_right = 46.0
+offset_bottom = 136.0
+mouse_filter = 2
+color = Color(0.901961, 0.901961, 0.901961, 1)
+
+[node name="flagWestern" type="ColorRect" parent="." unique_id=827913438]
+visible = false
+offset_left = 94.0
+offset_top = 184.0
+offset_right = 106.0
+offset_bottom = 194.0
+mouse_filter = 2
+color = Color(0.894118, 0.796078, 0.682353, 1)
+
+[node name="flagSouthern" type="ColorRect" parent="." unique_id=224707832]
+visible = false
+offset_left = 152.0
+offset_top = 184.0
+offset_right = 164.0
+offset_bottom = 194.0
+mouse_filter = 2
+color = Color(0.894118, 0.796078, 0.682353, 1)
+
+[node name="hero" type="Sprite2D" parent="." unique_id=1944458426]
+position = Vector2(114, 130)
+texture = ExtResource("3_hero")
+centered = false
+
+[node name="hud" type="CanvasLayer" parent="." unique_id=597545761]
+
+[node name="hintBar" type="ColorRect" parent="hud" unique_id=1696428396]
+offset_right = 256.0
+offset_bottom = 15.0
+mouse_filter = 2
+color = Color(0, 0, 0, 0.55)
+
+[node name="hintLabel" type="Label" parent="hud" unique_id=1360824233]
+offset_left = 4.0
+offset_top = 1.0
+offset_right = 194.0
+offset_bottom = 15.0
+theme_override_font_sizes/font_size = 8
+text = "ARROWS MOVE"
+vertical_alignment = 1
+
+[node name="goldLabel" type="Label" parent="hud" unique_id=753305677]
+offset_left = 194.0
+offset_top = 1.0
+offset_right = 252.0
+offset_bottom = 15.0
+theme_override_font_sizes/font_size = 8
+text = "0"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="bannerBg" type="ColorRect" parent="hud" unique_id=856979479]
+visible = false
+offset_top = 128.0
+offset_right = 256.0
+offset_bottom = 166.0
+mouse_filter = 2
+color = Color(0, 0.68, 0.94, 0.9)
+
+[node name="bannerLabel" type="Label" parent="hud" unique_id=1043682523]
+visible = false
+offset_left = 2.0
+offset_top = 130.0
+offset_right = 254.0
+offset_bottom = 164.0
+theme_override_font_sizes/font_size = 8
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="shop" type="Node2D" parent="hud" unique_id=865390074]
+visible = false
+
+[node name="dim" type="ColorRect" parent="hud/shop" unique_id=39597686]
+offset_right = 256.0
+offset_bottom = 320.0
+mouse_filter = 2
+color = Color(0, 0, 0, 0.6)
+
+[node name="shopImage" type="Sprite2D" parent="hud/shop" unique_id=939445818]
+position = Vector2(48, 70)
+texture = ExtResource("4_shop")
+centered = false
+
+[node name="shelfCursor" type="ColorRect" parent="hud/shop" unique_id=1679559088]
+offset_left = 70.0
+offset_top = 172.0
+offset_right = 100.0
+offset_bottom = 202.0
+mouse_filter = 2
+color = Color(1, 0.95, 0.4, 0.5)
+
+[node name="menuCursor" type="ColorRect" parent="hud/shop" unique_id=1966846808]
+offset_left = 56.0
+offset_top = 90.0
+offset_right = 114.0
+offset_bottom = 110.0
+mouse_filter = 2
+color = Color(1, 0.95, 0.4, 0.5)
+
+[node name="priceLabel" type="Label" parent="hud/shop" unique_id=127782206]
+offset_left = 84.0
+offset_top = 216.0
+offset_right = 150.0
+offset_bottom = 232.0
+theme_override_font_sizes/font_size = 8
+text = "0"
+
+[node name="priceGoldLabel" type="Label" parent="hud/shop" unique_id=641507843]
+offset_left = 166.0
+offset_top = 216.0
+offset_right = 240.0
+offset_bottom = 232.0
+theme_override_font_sizes/font_size = 8
+text = "0"
+
+[node name="nameLabel" type="Label" parent="hud/shop" unique_id=1755762898]
+offset_top = 240.0
+offset_right = 256.0
+offset_bottom = 256.0
+theme_override_font_sizes/font_size = 8
+text = "ITEM"
+horizontal_alignment = 1
+
+[node name="shelfHit0" type="Control" parent="hud/shop" unique_id=965814410]
+layout_mode = 3
+anchors_preset = 0
+offset_left = 70.0
+offset_top = 172.0
+offset_right = 100.0
+offset_bottom = 202.0
+
+[node name="shelfHit1" type="Control" parent="hud/shop" unique_id=1209168044]
+layout_mode = 3
+anchors_preset = 0
+offset_left = 102.0
+offset_top = 172.0
+offset_right = 132.0
+offset_bottom = 202.0
+
+[node name="shelfHit2" type="Control" parent="hud/shop" unique_id=2065713619]
+layout_mode = 3
+anchors_preset = 0
+offset_left = 134.0
+offset_top = 172.0
+offset_right = 164.0
+offset_bottom = 202.0
+
+[node name="shelfHit3" type="Control" parent="hud/shop" unique_id=1276375026]
+layout_mode = 3
+anchors_preset = 0
+offset_left = 166.0
+offset_top = 172.0
+offset_right = 196.0
+offset_bottom = 202.0
+
+[node name="menuBuy" type="Control" parent="hud/shop" unique_id=1385383329]
+layout_mode = 3
+anchors_preset = 0
+offset_left = 56.0
+offset_top = 94.0
+offset_right = 114.0
+offset_bottom = 114.0
+
+[node name="menuExit" type="Control" parent="hud/shop" unique_id=410910448]
+layout_mode = 3
+anchors_preset = 0
+offset_left = 56.0
+offset_top = 124.0
+offset_right = 114.0
+offset_bottom = 144.0

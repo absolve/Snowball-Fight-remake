@@ -1,0 +1,179 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://script/boot/title.gd" id="1_title"]
+[ext_resource type="Texture2D" path="res://assets/sprites/logo.png" id="2_logo"]
+[ext_resource type="Texture2D" path="res://assets/sprites/present.png" id="3_present"]
+[ext_resource type="Texture2D" path="res://assets/sprites/sam_logo.png" id="4_sam"]
+[ext_resource type="Texture2D" path="res://assets/sprites/http1.png" id="5_http1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/http2.png" id="6_http2"]
+[ext_resource type="Texture2D" path="res://assets/sprites/mm.png" id="7_mm"]
+[ext_resource type="Texture2D" path="res://assets/sprites/title.png" id="8_titleart"]
+[ext_resource type="Texture2D" path="res://assets/sprites/play.png" id="9_play"]
+[ext_resource type="Texture2D" path="res://assets/sprites/check.png" id="10_check"]
+
+[node name="Title" type="Node2D"]
+script = ExtResource("1_title")
+
+[node name="bgMm" type="Sprite2D" parent="."]
+visible = false
+texture = ExtResource("7_mm")
+centered = false
+
+[node name="logo" type="Sprite2D" parent="."]
+texture = ExtResource("2_logo")
+centered = false
+
+[node name="splash" type="Node2D" parent="."]
+
+[node name="white" type="ColorRect" parent="splash"]
+offset_right = 256.0
+offset_bottom = 320.0
+mouse_filter = 2
+color = Color(1, 1, 1, 1)
+
+[node name="bandTop" type="ColorRect" parent="splash"]
+offset_right = 256.0
+offset_bottom = 50.0
+mouse_filter = 2
+color = Color(0.098, 0.386, 0.616, 1)
+
+[node name="bandBottom" type="ColorRect" parent="splash"]
+offset_top = 152.0
+offset_right = 256.0
+offset_bottom = 320.0
+mouse_filter = 2
+color = Color(0.098, 0.386, 0.616, 1)
+
+[node name="present" type="Sprite2D" parent="splash"]
+position = Vector2(128, 25)
+texture = ExtResource("3_present")
+
+[node name="samLogo" type="Sprite2D" parent="splash"]
+position = Vector2(128, 99)
+texture = ExtResource("4_sam")
+
+[node name="http1" type="Sprite2D" parent="splash"]
+position = Vector2(14, 182)
+texture = ExtResource("5_http1")
+centered = false
+
+[node name="http2" type="Sprite2D" parent="splash"]
+position = Vector2(14, 242)
+texture = ExtResource("6_http2")
+centered = false
+
+[node name="titleArt" type="Sprite2D" parent="."]
+visible = false
+position = Vector2(128, 100)
+texture = ExtResource("8_titleart")
+
+[node name="playButton" type="Sprite2D" parent="."]
+visible = false
+position = Vector2(136, 296)
+texture = ExtResource("9_play")
+centered = false
+
+[node name="menuRoot" type="Node2D" parent="."]
+visible = false
+
+[node name="newLabel" type="Label" parent="menuRoot"]
+mouse_filter = 0
+offset_left = 30.0
+offset_top = 64.0
+offset_right = 246.0
+offset_bottom = 80.0
+theme_override_font_sizes/font_size = 8
+text = "NEW GAME"
+
+[node name="savedLabel" type="Label" parent="menuRoot"]
+mouse_filter = 0
+offset_left = 30.0
+offset_top = 96.0
+offset_right = 246.0
+offset_bottom = 112.0
+theme_override_font_sizes/font_size = 8
+text = "SAVED GAME"
+
+[node name="settingsLabel" type="Label" parent="menuRoot"]
+mouse_filter = 0
+offset_left = 30.0
+offset_top = 128.0
+offset_right = 246.0
+offset_bottom = 144.0
+theme_override_font_sizes/font_size = 8
+text = "SETTINGS"
+
+[node name="cursor" type="Sprite2D" parent="menuRoot"]
+position = Vector2(6, 66)
+texture = ExtResource("10_check")
+centered = false
+
+[node name="settingsRoot" type="Node2D" parent="."]
+visible = false
+
+[node name="titleLabel" type="Label" parent="settingsRoot"]
+offset_left = 0.0
+offset_top = 56.0
+offset_right = 256.0
+offset_bottom = 72.0
+theme_override_font_sizes/font_size = 8
+horizontal_alignment = 1
+text = "SETTINGS"
+
+[node name="langName" type="Label" parent="settingsRoot"]
+mouse_filter = 0
+offset_left = 30.0
+offset_top = 96.0
+offset_right = 140.0
+offset_bottom = 112.0
+theme_override_font_sizes/font_size = 8
+text = "LANGUAGE"
+
+[node name="langValue" type="Label" parent="settingsRoot"]
+mouse_filter = 0
+offset_left = 150.0
+offset_top = 96.0
+offset_right = 246.0
+offset_bottom = 112.0
+theme_override_font_sizes/font_size = 8
+text = "ENG"
+
+[node name="soundName" type="Label" parent="settingsRoot"]
+mouse_filter = 0
+offset_left = 30.0
+offset_top = 126.0
+offset_right = 140.0
+offset_bottom = 142.0
+theme_override_font_sizes/font_size = 8
+text = "SOUND"
+
+[node name="soundValue" type="Label" parent="settingsRoot"]
+mouse_filter = 0
+offset_left = 150.0
+offset_top = 126.0
+offset_right = 246.0
+offset_bottom = 142.0
+theme_override_font_sizes/font_size = 8
+text = "ON"
+
+[node name="cursor" type="Sprite2D" parent="settingsRoot"]
+position = Vector2(6, 98)
+texture = ExtResource("10_check")
+centered = false
+
+[node name="playHit" type="Control" parent="."]
+offset_left = 136.0
+offset_top = 296.0
+offset_right = 250.0
+offset_bottom = 318.0
+mouse_filter = 0
+
+[node name="hintLabel" type="Label" parent="."]
+visible = false
+offset_left = 4.0
+offset_top = 196.0
+offset_right = 252.0
+offset_bottom = 212.0
+theme_override_font_sizes/font_size = 8
+horizontal_alignment = 1
+text = "PRESS ENTER"

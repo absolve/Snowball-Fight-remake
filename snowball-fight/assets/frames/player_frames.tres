@@ -1,0 +1,58 @@
+[gd_resource type="SpriteFrames" load_steps=8 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/sprites/hero0.png" id="t0"]
+[ext_resource type="Texture2D" path="res://assets/sprites/hero1.png" id="t1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/hero2.png" id="t2"]
+[ext_resource type="Texture2D" path="res://assets/sprites/hero3.png" id="t3"]
+[ext_resource type="Texture2D" path="res://assets/sprites/hero4.png" id="t4"]
+[ext_resource type="Texture2D" path="res://assets/sprites/hero-vic.png" id="t5"]
+[ext_resource type="Texture2D" path="res://assets/sprites/hero-lose.png" id="t6"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("t0")
+}],
+"loop": true,
+"name": &"idle",
+"speed": 5.0}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("t1")
+}],
+"loop": false,
+"name": &"step",
+"speed": 5.0}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("t2")
+}, {
+"duration": 1.0,
+"texture": ExtResource("t3")
+}],
+"loop": true,
+"name": &"charge",
+"speed": 10.0}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("t4")
+}],
+"loop": false,
+"name": &"throw",
+"speed": 5.0}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("t5")
+}],
+"loop": false,
+"name": &"win",
+"speed": 5.0}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("t6")
+}],
+"loop": false,
+"name": &"lose",
+"speed": 5.0
+}]
