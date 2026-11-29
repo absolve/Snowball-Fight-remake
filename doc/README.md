@@ -7,7 +7,7 @@
 
 | 项 | 路径 / 值 |
 |---|---|
-| 原始 jar | `SnowBallFight_NokiaS40_240x320_HD.jar`（277,029 B，需自备，不随仓库分发） |
+| 原始 jar | `oldgame/…Nokia-S40-240x320.zip` 里的 `SnowBallFight_NokiaS40_240x320_HD.jar`（277,029 B，默认不入库） |
 | 清单 | 同目录 `…​.jad`（CLDC-1.1 / MIDP-2.0，MIDlet `SnowBallFight`） |
 | 类文件 | `SnowBallFight.class`（648 B）+ `GameScreen.class`（47,409 B） |
 | 反编译源码 | `GameScreen.java`，**2,693 行**（全部逻辑都在这一个类里） |
@@ -23,8 +23,7 @@
 1. **通读反编译源码**，按“画面 / 战斗 / 敌人 / 道具 / 进度”五块拆解
    （单文件 2693 行，没有类层次，只能顺着 `screen` 与 `paintGame` 读）。
 2. **对反编译歧义处回查字节码**。J2ME 反编译器的通病是 `boolean` 与 `int`
-   共用栈槽，会把 `-4…+4` 的整数渲染成 `? true : true`。凡遇到这种代码，
-   用 `doc/tools/java_class_probe.py` 直接读指令流。
+   共用栈槽，会把 `-4…+4` 的整数渲染成 `? true : true`。这类地方一律回到指令流核对。
    - 因此发现并还原了**敌人瞄准漂移表**（[03](03-enemies-bosses.md) §4）——
      这是全作最核心、也最容易被逆向错过的机制。
    - 因此确认了**关卡推进的 off-by-one**（[05](05-progression.md) §4）。
@@ -68,26 +67,41 @@
 | 06 | [06-assets.md](06-assets.md) | 111 张图 + 8 个音效的清单与用途 | 做美术/资源的人 |
 | 07 | [07-godot-port-plan.md](07-godot-port-plan.md) | **Godot 重制方案**：目录、数据表、节点树、算法、里程碑 | 动手实现的人 |
 
-配套文件：
+### 图片清单
 
-- [images/grid-model.png](images/grid-model.png) —— 战斗空间示意图
-  （用原版素材按绘制公式重建，**不是游戏截图**）
-- [images/village-map.png](images/village-map.png) —— 村庄可行走区域与 6 个交互点
-  （原版 `village.png` + 按判定条件叠加的标注）
-- [images/m0-battle.png](images/m0-battle.png) —— M0 战斗原型的实机截图
-- [images/m1-battle.png](images/m1-battle.png) —— M1 完整战斗（中文界面）的实机截图
-- [images/m2-title.png](images/m2-title.png)、[m2-village.png](images/m2-village.png)、
-  [m2-shop.png](images/m2-shop.png)、[m2-menu.png](images/m2-menu.png)
-  —— M2 的开场、村庄、商店、新档菜单
-- [images/m3-victory.png](images/m3-victory.png)、[m3-settings.png](images/m3-settings.png)
-  —— M3 的胜负演出与设置页
-- [tools/java_class_probe.py](tools/java_class_probe.py) —— JVM class 反汇编小工具，
-  用于核对反编译歧义
-- [tools/check_style.py](tools/check_style.py) —— 按 [`code_design.md`](../code_design.md)
-  检查工程代码风格（camelCase / 显式类型 / 无 BOM / 行宽…），改完代码跑一次：
-  `python doc/tools/check_style.py`
-- [tools/check_i18n.py](tools/check_i18n.py) —— 检查代码里每个 `tr()` key 都在
-  `i18n/strings.csv` 里（漏 key 只会静默显示原文）：`python doc/tools/check_i18n.py`
+`doc/images/` 里一共 27 张截图/示意图。**只有 5 张随仓库发布**（两张示意图 + README 首页的三张），
+其余都是开发过程中逐帧对照原版的记录，已在 `.gitignore` 里排除 —— 本地留着，仓库里没有。
+所以正文里指向它们的图片链接在本机能看、在 GitHub 上会失效，这是有意为之。
+
+| 文件 | 内容 | 用途 | 发布 |
+|---|---|---|---|
+| `grid-model.png` | 战斗空间示意（22 列 × 7 行），按绘制公式重建 | 示意图 | ✅ 发布 |
+| `village-map.png` | 村庄可行走区域与 6 个交互点 | 示意图 | ✅ 发布 |
+| `m0-battle.png` | M0 战斗原型实机 | 里程碑 | 🚫 仅本地 |
+| `m1-battle.png` | M1 完整战斗（中文界面） | 里程碑 | 🚫 仅本地 |
+| `m2-title.png` | 标题画面 | 首页用 | ✅ 发布 |
+| `m2-menu.png` | 新档菜单 | 已被 m4 版取代 | 🚫 仅本地 |
+| `m2-village.png` | 村庄 | 首页用 | ✅ 发布 |
+| `m2-shop.png` | 商店 | 已被 m4 版取代 | 🚫 仅本地 |
+| `m3-victory.png` | 胜负演出 | 首页用 | ✅ 发布 |
+| `m3-settings.png` | 设置页 | 已被 m4 版取代 | 🚫 仅本地 |
+| `m4-menu.png` | 主菜单（Play / Instructions / Configuration / Quit） | 逐帧校准 | 🚫 仅本地 |
+| `m4-config.png` | Configuration 四项 | 逐帧校准 | 🚫 仅本地 |
+| `m4-instructions.png` | 说明页：攻击道具（图标 + 说明） | 逐帧校准 | 🚫 仅本地 |
+| `m4-instructions-def.png` | 说明页：防御道具 | 逐帧校准 | 🚫 仅本地 |
+| `m4-pause.png` | 暂停菜单（5 项） | 逐帧校准 | 🚫 仅本地 |
+| `m4-shop.png` | 商店选中框（嵌套方框） | 逐帧校准 | 🚫 仅本地 |
+| `m4-village-all.png` | 四校全解锁的村庄 | 逐帧校准 | 🚫 仅本地 |
+| `m4-village-gold.png` | 村庄金币提示条（功能已在 §35 删除） | 已废弃 | 🚫 仅本地 |
+| `m4-stage-intro.png` | 开局 `STAGE N` 拼字 | 逐帧校准 | 🚫 仅本地 |
+| `m4-charge-bar.png` | 蓄力条按档位累积雪球 | 逐帧校准 | 🚫 仅本地 |
+| `m4-ball-shadow.png` | 飞行雪球与地面阴影 | 逐帧校准 | 🚫 仅本地 |
+| `m4-corpse.png` | 敌人倒地帧（消失前 10 tick） | 逐帧校准 | 🚫 仅本地 |
+| `m4-enemy-skin.png` | 第二种小怪外观 | 逐帧校准 | 🚫 仅本地 |
+| `m4-cutscene-win.png` | 胜利过场（V 手势 + 底部 HUD 保留） | 逐帧校准 | 🚫 仅本地 |
+| `m4-cutscene-lose.png` | 失败过场（画面拉黑到 HUD 上沿） | 逐帧校准 | 🚫 仅本地 |
+| `m4-cutscene-hold.png` | 胜利过场结尾停留 2 秒 | 逐帧校准 | 🚫 仅本地 |
+| `m4-reward.png` | 领奖画面（Good Job / Gold / press any key） | 逐帧校准 | 🚫 仅本地 |
 
 编码规范在仓库根的 [`code_design.md`](../code_design.md)，是重构与代码审查的唯一依据。
 
@@ -110,22 +124,7 @@ Godot 工程在仓库根的 `snowball-fight/`（不在本目录内），
    跳过了，连带的 3 段“挑战书”剧情成了死代码。
 10. **通关后存档会写成 46**，重进第 4 学校会读到无效关卡配置（重启后直接空场卡死）。
 
-## 6. 复现分析
-
-```powershell
-# 反汇编某个方法的常量（回答“这个标志位到底是 1 还是 -1”）
-python doc/tools/java_class_probe.py `
-  "<解包目录>/GameScreen.class" `
-  e_attack_ai --consts
-
-# 列出全部方法
-python doc/tools/java_class_probe.py <GameScreen.class> --list
-```
-
-工具只解析 class 常量池与 `Code` 属性的指令流，不做完整反编译——
-够用来核对反编译器读错的那几十个字节。
-
-## 7. 来源与声明
+## 6. 来源与声明
 
 - 游戏与素材版权属于原作者/发行商（`SnowBallFight`，移植者署名 `wait4u/neomnt`）。
   本目录只做**技术分析**，用于个人学习性质的重制。

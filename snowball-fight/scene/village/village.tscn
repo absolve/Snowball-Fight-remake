@@ -5,6 +5,7 @@
 [ext_resource type="Texture2D" uid="uid://palja3dhhp42" path="res://assets/sprites/hero_icon.png" id="3_hero"]
 [ext_resource type="Texture2D" uid="uid://bam4t3yynwt16" path="res://assets/sprites/shop1.png" id="4_shop"]
 [ext_resource type="Texture2D" uid="uid://b7xv2skgrjn3d" path="res://assets/sprites/school.png" id="5_lock"]
+[ext_resource type="Script" path="res://script/village/shop_cursor.gd" id="6_cursor"]
 
 [node name="Village" type="Node2D" unique_id=191486993]
 script = ExtResource("1_village")
@@ -77,6 +78,7 @@ theme_override_font_sizes/font_size = 8
 text = "ARROWS MOVE"
 vertical_alignment = 1
 
+
 [node name="goldLabel" type="Label" parent="hud" unique_id=753305677]
 offset_left = 194.0
 offset_top = 1.0
@@ -119,22 +121,6 @@ position = Vector2(48, 70)
 texture = ExtResource("4_shop")
 centered = false
 
-[node name="shelfCursor" type="ColorRect" parent="hud/shop" unique_id=1679559088]
-offset_left = 70.0
-offset_top = 172.0
-offset_right = 100.0
-offset_bottom = 202.0
-mouse_filter = 2
-color = Color(1, 0.95, 0.4, 0.5)
-
-[node name="menuCursor" type="ColorRect" parent="hud/shop" unique_id=1966846808]
-offset_left = 56.0
-offset_top = 90.0
-offset_right = 114.0
-offset_bottom = 110.0
-mouse_filter = 2
-color = Color(1, 0.95, 0.4, 0.5)
-
 [node name="priceLabel" type="Label" parent="hud/shop" unique_id=127782206]
 offset_left = 84.0
 offset_top = 216.0
@@ -158,6 +144,10 @@ offset_bottom = 256.0
 theme_override_font_sizes/font_size = 8
 text = "ITEM"
 horizontal_alignment = 1
+
+[node name="cursor" type="Node2D" parent="hud/shop"]
+script = ExtResource("6_cursor")
+
 
 [node name="shelfHit0" type="Control" parent="hud/shop" unique_id=965814410]
 layout_mode = 3

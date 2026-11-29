@@ -9,14 +9,14 @@
 ## 结构
 
 ```
-├── doc/              逆向文档（玩法、数值、AI、素材、重制方案）
+├── doc/              玩法与数值文档、重制记录
 ├── code_design.md    ★ 编码规范（重构与审查都以它为准）
 └── snowball-fight/   ★ Godot 4.7 工程（用 Godot 打开这个目录）
     ├── script/       脚本：data / autoload / boot / village / player / battle
     ├── scene/        场景，与 script/ 一一对应
     ├── data/         数值表（.tres）
     ├── i18n/         文案表（strings.csv）
-    └── assets/       原版素材 + 动画资源（sprites/ audio/ frames/）
+    └── assets/       素材与动画资源（sprites/ audio/ frames/）
 ```
 
 ## 怎么跑
@@ -28,12 +28,12 @@
 
 | 场景 | 操作 |
 |---|---|
-| 开场/标题 | `Enter` 或**点 PLAY** 继续；`↑↓` 或**点选** New Game / Saved Game / Settings；`F2` 切语言 |
-| 村庄 | 方向键走动（只能在十字街道上）；`Enter` 进商店 / 进学校 |
+| 开场/标题 | `Enter` 或**点 PLAY** 继续；主菜单 `1.Play / 2.Instructions / 3.Configuration / 4.Quit`；`F2` 切语言 |
+| 村庄 | 方向键走动（只能在十字街道上）；`Enter` 进商店 / 进学校；`Esc` 回主菜单 |
 | 商店 | `←→` 选商品；`↑↓` 切 BUY/EXIT；`Enter` 确认；`Esc` 离开。也可**直接点**货架格子 / BUY / EXIT |
-| 战斗 | `A`/`D` 移动；**按住** `Space` 蓄力、松开投掷；`↓` 必杀；`3` 道具（或**点背包格子**直接用）；`R` 重开；`[` `]` 切关卡（开发用） |
+| 战斗 | `A`/`D` 移动；`Space` **按两次**（第一下开始蓄力、第二下投出）；`↓` 必杀；`3` 道具（或**点背包格子**直接用）；`Esc` 暂停菜单；`R` 重开；`[` `]` 切关卡（开发用） |
 
-标题菜单第三项是设置（语言 / 音效），`F2` 也能随时切中/英，`R` 重开。
+设置里有**音效 / 震动 / 速度（1–5）/ 无敌**四项，和原版 Configuration 一致；`F2` 也能随时切中/英。
 按键全部是可改的动作（`project.godot` 的 Input Map），菜单和商店都能用鼠标点。
 
 ![标题画面](doc/images/m2-title.png)
@@ -47,13 +47,15 @@
 | 开场 | logo → 发行商闪屏 → 标题 → New Game / Saved Game |
 | 村庄 | 十字街道走动、6 个交互点、四校解锁、未解锁显示“禁止入内” |
 | 商店 | 道具店 / 药妆店，货架选择、价格与金币、重复/满格/钱不够的提示 |
-| 战斗 | 蓄力投掷、4 种武器附魔、5 格背包、三档必杀、敌人 AI、Boss |
+| 战斗 | 蓄力投掷、4 种武器附魔、5 格背包、三档必杀、两种小怪外观、敌人 AI、Boss |
 | 进度 | 胜利推进关卡（`Db.next_stage`），重玩旧校只刷金币；通关标记 |
-| 存档 | `user://save.cfg`：金币 / 关卡 / 魔力 / 通关 / 背包 |
-| i18n | `i18n/strings.csv` 52 条文案，中英双语，`F2` 或设置页切换并记住 |
+| 存档 | `save.cfg`：金币 / 关卡 / 魔力 / 通关 / 背包。**导出的 exe 存在 exe 旁边**，编辑器/Web 存在 `user://` |
+| i18n | `i18n/strings.csv` 79 条文案，中英双语，`F2` 或设置页切换并记住 |
 | 音效 | 8 个事件沿用原版编号，单播放器；设置页可关 |
-| 演出 | 命中/爆炸/未命中/受伤特效，胜负定格（VICTORY!! / YOU LOSE + 英雄姿势 + 金币） |
-| 设置 | 标题菜单第三项：语言、音效 |
+| 演出 | 命中/爆炸/未命中/受伤特效，开局 STAGE N 拼字，胜负过场后接领奖画面 |
+| 设置 | Configuration：音效 / 震动 / 速度 1–5 / 无敌（照原版 screen 4） |
+| 暂停 | 战斗中 Esc：Resume / 回主菜单 / 音效 / 操作说明 / 退出 |
+| 说明 | 主菜单 Instructions：按键、攻击道具、防御道具三页（道具页画图标） |
 
 ![村庄](doc/images/m2-village.png)
 
@@ -67,16 +69,25 @@
 - 想懂这游戏怎么玩 → [`doc/01-gameplay.md`](doc/01-gameplay.md)
 - 想要数值 → [`doc/02-numbers.md`](doc/02-numbers.md)
 - 想改敌人 AI → [`doc/03-enemies-bosses.md`](doc/03-enemies-bosses.md)
-- 想动手做 → [`doc/07-godot-port-plan.md`](doc/07-godot-port-plan.md)（i18n 见 §17）
+- 想动手做 → [`doc/07-godot-port-plan.md`](doc/07-godot-port-plan.md)
 - 全部文档索引 → [`doc/README.md`](doc/README.md)
 
-## 原始物证
+## 对照原版
 
-- jar：`SnowBallFight_NokiaS40_240x320_HD.jar`（需自备，不随仓库分发）
-- 反编译源码：同目录 `GameScreen.java`（2,693 行，单类实现全部逻辑）
-- 逆向工具：[`doc/tools/java_class_probe.py`](doc/tools/java_class_probe.py)
+原版游戏放在 **`oldgame/`**。
+想亲手跑一遍对照，用 J2ME 模拟器打开里面的 `.jar` 即可：
+
+| 模拟器 | 平台 | 地址 |
+|---|---|---|
+| **KEmulator nnmod** | Windows（XP–11） | [shinovon/KEmulator](https://github.com/shinovon/KEmulator) · 也可以 `winget install -e --id shinovon.KEmnn` |
+| **J2ME Loader** | Android | [nikita36078/J2ME-Loader](https://github.com/nikita36078/J2ME-Loader)（应用商店搜 "J2ME Loader"） |
+| **freej2me-plus** | 桌面 / libretro 前端 | [TASEmulators/freej2me-plus](https://github.com/TASEmulators/freej2me-plus) |
+
+KEmulator 可以直接把 jar 拖进窗口。屏幕尺寸**随便选**：原版画进一块 256×320 的虚拟缓冲，
+最后按实际分辨率缩放，所以 240×320 或其它 S40 机型都能跑。
+按键是方向键 + 中间确认键（对应重制版的「方向键移动 / 回车确认」）。
 
 ## 声明
 
 游戏与原素材版权属于其原作者与移植者（`wait4u/neomnt`）。本仓库只做技术分析与重写；
-`assets/` 里的美术与音频是原版资源，仅供本地开发，公开发布前请替换成自己重绘/重录的素材。
+`snowball-fight/assets/` 里的美术与音频是原版资源，仅供本地开发，公开发布前请替换成自己重绘/重录的素材。

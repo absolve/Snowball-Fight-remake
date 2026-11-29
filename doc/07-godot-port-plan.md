@@ -63,7 +63,7 @@ Snowball-Fight-remake/            ← 仓库根
         └── battle/               #   battle.tscn / enemy.tscn（动画见 assets/frames/）
 ```
 
-还没建的（按里程碑再加，不提前占位）：`oldGame/`（原始 jar 与反编译源码）、
+还没建的（按里程碑再加，不提前占位）：
 `scene/result/`（胜负演出，目前并在 Battle 里）。
 
 > 数据层已经可用：`Db.balance.heroHp`、`Db.stage(13).bossHp`、`Db.item(3).status`、
@@ -414,25 +414,27 @@ assets/sprites/ui/{hud_top,hud_bottom,options,check,play,back,select}.png
 
 不要复刻“一个 int 打包三个值”的做法：
 
-```gdscript
-# script/autoload/save.gd
-const PATH := "user://save.cfg"
+文件格式：`ConfigFile`（`[save]` 段）。位置由 `GamePaths` 决定（见 §23）：
 
-func save(data: Dictionary) -> void:
-    var cfg := ConfigFile.new()
-    cfg.set_value("progress", "stage", data.stage)      # 11..44
-    cfg.set_value("progress", "gold", data.gold)
-    cfg.set_value("progress", "mana", data.mana)
-    cfg.set_value("progress", "cleared", data.cleared)  # ★ 通关标记
-    cfg.set_value("progress", "inventory", data.inventory)  # ★ 原版不存，建议存
-    cfg.set_value("options", "speed", data.speed)
-    cfg.save(PATH)
+```gdscript
+# script/autoload/game.gd
+func savePath() -> String:
+	return GamePaths.file(GamePaths.SAVE_FILE)
+
+func save() -> void:
+	var config: ConfigFile = ConfigFile.new()
+	config.set_value("save", "gold", gold)
+	config.set_value("save", "stage", stage)
+	config.set_value("save", "mana", mana)
+	config.set_value("save", "cleared", cleared)   # ★ 通关标记
+	config.set_value("save", "bag", bag)           # ★ 原版不存背包
+	config.save(savePath())
 ```
 
 相比原版多存两样东西：
 
 - `cleared`（显式通关标记）——原版用 `state == 10`，一 `init_game` 就丢了（见 [05](05-progression.md) §7）。
-- `inventory`——原版重启后背包被重置成“冰球 ×2 + 糖果 ×1”，多数玩家会以为存档坏了。
+- `bag`——原版重启后背包被重置成“冰球 ×2 + 糖果 ×1”，多数玩家会以为存档坏了。
 
 ## 13. 里程碑
 
@@ -456,7 +458,7 @@ func save(data: Dictionary) -> void:
 | 模块 | 内容 |
 |---|---|
 | 音效 | `Audio` autoload：8 个事件沿用原版编号（logo/道具/投掷/命中/受伤/必杀/失败/胜利），**单播放器**（同原版，播新的先停旧的） |
-| 音效开关 | `Settings.sound_on` → `user://settings.cfg`；设置页可切，关掉后 `Audio.play()` 直接返回 |
+| 音效开关 | `Settings.soundOn` → `settings.cfg`（路径见 §23）；设置页可切，关掉后 `Audio.play()` 直接返回 |
 | 命中特效 | 命中 `bbang1`、石头/重球额外 `effect1` 爆炸、未命中 `pok`、英雄挨打 `h_bbang`、必杀对每个敌人爆炸 |
 | 结算演出 | 胜利用 `victory.png` + `hero-vic.png`，失败用 `lose.png` + `hero-lose.png`，配金币与提示；按键或 2.8 秒回村庄 |
 | 设置页 | 标题菜单第三项进入：语言（←→ 切换）、音效（开关） |
@@ -496,7 +498,7 @@ func save(data: Dictionary) -> void:
 | 建筑判定 | 6 个交互点，站位即刷新横幅（店名 / 校名 / “禁止入内”） |
 | 商店 | 两店各自 4 件货，货架高亮 + BUY/EXIT 光标 + 价格/金币；重复、满格、钱不够都有提示 |
 | 进度 | 胜利 → `Db.next_stage()`；重玩旧校 → 随机第 2/3 关，只给金币不推进 |
-| 存档 | `user://save.cfg`：gold / stage / mana / cleared / bag（比原版多存 cleared 与 bag） |
+| 存档 | `save.cfg`：gold / stage / mana / cleared / bag（比原版多存 cleared 与 bag；位置见 §23） |
 | i18n | 新增 20 条文案，商店/村庄/菜单全部 `tr()` |
 
 **自动化验证（27 项）**：新档初值、存档写盘、四校解锁门槛、锁着的学校拒绝进入、
@@ -648,7 +650,7 @@ locale/fallback="en"
 
 | 位置 | 职责 |
 |---|---|
-| `script/autoload/settings.gd` | `cycleLocale()` / `setLocale()`，并把选择写进 `user://settings.cfg` |
+| `script/autoload/settings.gd` | `cycleLocale()` / `setLocale()`，并把选择写进 `settings.cfg` |
 | `i18n/strings.csv` | 唯一的文案表（en + zh_CN 两列） |
 | 各处 UI | 一律 `tr("KEY")`，禁止硬编码字符串 |
 
@@ -657,7 +659,7 @@ hint.text = "%s · %s" % [tr("HINT_STAGE") % stage_id, tr("HINT_CONTROLS")]
 ```
 
 游戏内 `F2` 随时切语言；标题菜单第三项「SETTINGS」里也有语言与音效开关（←→ 修改）。
-选择写进 `user://settings.cfg`，默认跟随系统语言，缺失时回退 `en`。
+选择写进 `settings.cfg`（位置见 §23），默认跟随系统语言，缺失时回退 `en`。
 
 ### 17.3 key 命名约定
 
@@ -927,17 +929,17 @@ assets/frames/
 
 ### 22.2 文档里不再出现本机路径
 
-清掉的 8 处：`E:\boxHead-remake`（2 处）、`E:\SnowBallFight_...jar`（3 处）、
-`E:\...\GameScreen.class`、素材拷贝命令里的 `$src`、根 README 的 jar 路径。
+清掉 8 处写死了盘符的路径：参考项目的代码规范文件（2 处）、原版 jar（3 处）、
+反编译产物 `GameScreen.class`、素材拷贝命令里的 `$src`、根 README 的 jar 路径。
 
 统一改成相对路径或占位符：
 
 | 原来 | 现在 |
 |---|---|
-| `E:\boxHead-remake\code_design.md` | 参考项目 `boxHead-remake` 的同名规范 |
-| `E:\...\SnowBallFight_NokiaS40_240x320_HD.jar` | `SnowBallFight_NokiaS40_240x320_HD.jar`（需自备） |
-| `E:\...\GameScreen.class` | `<解包目录>/GameScreen.class` |
-| `$src = 'E:\...'` | `$src = '<原版解包目录>'` |
+| 参考项目 `boxHead-remake` 的绝对路径 | 只写项目名 |
+| 原版 jar 的绝对路径 | 只写文件名（需自备） |
+| 反编译产物的绝对路径 | `<解包目录>/GameScreen.class` |
+| 素材拷贝脚本的 `$src` | `$src = '<原版解包目录>'` |
 
 校验：全仓 `*.md` / `*.py` / `project.godot` 里除 `res://` `user://` 外，
 已经没有任何盘符路径。
@@ -961,3 +963,889 @@ assets/frames/
 
 素材那两行（`assets/sprites/`、`assets/audio/`）以**注释形式**留在文件末尾并写清理由：
 默认提交（否则 clone 下来跑不起来），要公开发布时取消注释即可不分发原作素材。
+
+## 23. 项目图标 + 存档目录策略（第六轮）
+
+### 23.1 图标
+
+`icon.png`（256×256，`config/icon="res://icon.png"`）直接用原版素材拼：
+
+- 背景：深蓝渐变 + 三片雪花
+- 主体：`hero0.png` 放大 **4 倍**（144×192），脚踩在雪地上（黑靴子埋在雪里，否则在深蓝底上看不见）
+- 右上：`item0.png` 放大 **3 倍**，带一条白色拖尾，像是刚扔出去的雪球
+
+缩放一律**整数倍 + NEAREST**，保持像素风。同时在 64 / 32 / 16 px 下看过：
+32px 仍能认出红帽子、蓝衣服、白球。
+
+> 图标同样是用原作美术拼的，和 `assets/` 一样有版权问题。
+
+### 23.2 存档目录
+
+需求：**导出成 exe 后存档放 exe 旁边**（绿色版习惯），编辑器 / Web 放 `user://`。
+
+落在 `script/util/game_paths.gd`：
+
+```gdscript
+static func resolveFor(isExported: bool, isWeb: bool, exeDir: String) -> String:
+	if isWeb or not isExported or exeDir.is_empty():
+		return USER_DIR
+	return exeDir.path_join("")     # 末尾带 "/"，可以直接拼文件名
+```
+
+- 判定用 `OS.has_feature("template")`：只有**导出后的构建**为 true；
+  编辑器里跑、命令行 `godot --path ...` 跑都是 false（所以测试不会往 Godot 安装目录写东西）。
+- macOS 直接走 `user://`：那里的"exe"在 `Foo.app/Contents/MacOS/` 里，写进去等于写进包内。
+- exe 目录会先写一个探测文件验证可写性，失败就 `push_warning` 并退回 `user://`
+  （装在 `Program Files` 时不会静默丢档）。
+- `Game.savePath()` / `Settings.settingsPath()` 都走这里，代码里不再出现 `"user://xxx.cfg"`。
+
+### 23.3 校验
+
+19 项测试全过：`resolveFor` 的 4 种组合 + 末尾补 `/`、当前环境（命令行跑）落在 `user://`、
+存档写盘→读回、设置写盘→读回。实际落盘位置：
+
+```
+C:/Users/<user>/AppData/Roaming/Godot/app_userdata/Snowball Fight Remake/save.cfg
+```
+
+## 24. 对照真机（KEmulator）补齐的六处差异
+
+在 KEmulator 里跑原版对照后发现的差异，逐条按源码补上。
+
+### 24.1 两次按键蓄力（不是按住松开）
+
+`GameScreen.java:2288-2297`：
+
+```java
+if (pw_up == 0) { snow_pw = 0; real_snow_pw = 0; pw_up = 1; }        // 第一次按：开始蓄力
+else if (pw_up == 1 && real_snow_pw > 0) { make_attack(); }          // 再按一次：投出
+```
+
+蓄力是**自己涨的**（`setPower()` 每 tick `snow_pw++`，到 22 封顶），不需要按住；
+`real == 0` 时再按无效，会继续蓄。之前那版是"按住蓄力、松开投出"，已改。
+
+### 24.2 主菜单 / Configuration / Instructions
+
+原来标题直接给"新档 / 读档 / 设置"，缺了原版的两层菜单：
+
+- **screen 2**：`1.Play 2.Instructions 3.Configuration 4.Quit`（y = 46/76/106/136）
+- **screen -88**：`1.New Game 2.Saved Game`（y = 74/108）
+- **screen 4**：Sound / Vibration / **Speed [1..5]** / **Invincible**（y = 66/102/174/210）
+- **screen 5**：`1.Control Keys 2.Offense items 3.Defense items`
+
+说明页的正文原版是烧进 `txt4/txt2/txt1.png` 的**英文图片**，重制里改成 `tr()` 文本
+（`INS_*` 与现成的 `ITEM_{id}` / `ITEM_{id}_DESC`），这样能翻译。
+
+配置项里 **Speed** 的语义：原版 `game_speed` = 38/31/24/17/8 ms 一帧（档 1..5）。
+本项目保留 **档 4 = 0.1 秒/tick** 的基准，只按比例缩放（`Settings.tickSeconds()`），
+否则照搬 17ms 会让蓄力和 AI 快 6 倍，手感完全变样。这属于**有意偏差**。
+
+### 24.3 暂停菜单（screen 100）
+
+战斗中 Esc 弹出白底黑框菜单：`1.Resume 2.MainMenu 3.Sound On/off 4.Instructions 5.Quit`，
+文本 y = 56/84/112/140/168，光标 `(2, (i*14+18)*2)`，Sound 那行的开/关一蓝一灰。
+
+### 24.4 商店选中框
+
+原版是**双层描边矩形**，不是半透明色块（`GameScreen.java:971-977`）：
+
+| 对象 | 坐标 | 颜色 |
+|---|---|---|
+| BUY/EXIT | `(54, (i*13+45)*2, 58, 20)` + 内框 54×16 | `#FFFFE6` 浅黄 |
+| 货架格 | `((i*16+32)*2, 170, 30, 30)` + 内框 26×26 | `#CCFF99` 浅绿 |
+
+现在由 `ShopCursor`（`_draw`）画，位置/颜色照抄。
+
+### 24.5 胜利 / 失败过场动画
+
+原版不是一张定格图，而是逐帧动画（各自 `Thread.sleep(100L)`，即 10 Hz）：
+
+| | 帧数 | 内容 |
+|---|---|---|
+| 胜利 screen 200 | 51 | 13–26 白底 + 胜利姿势；28–49 举手比 V；>41 叠 VICTORY 横幅 |
+| 失败 screen -201 | 101 | 0–29 黑条从左推进；30–64 斜切；65+ 倒地；>90 叠 YOU LOSE |
+
+`BattleCutscene`（`script/battle/cutscene.gd`，纯 `_draw`）按帧号原样实现。
+播完之后直接回村庄（原本中间还有一屏 screen 300「Good Job!」，见 §29 已去掉）。
+
+### 24.6 HUD 细节
+
+- 魔力三档标记：`(144/168/192, 250)` 各 6×8 方块，达到 12/24/36 变红，否则浅蓝
+- 武器框：原版先 `fillRect(212,230,18,24)` 灰底再画图标
+- 道具槽：5 个灰描边 + 选中的红描边（`SlotFrames`），不是黄色半透明块
+
+### 24.7 校验
+
+45 项自动化检查全过：Speed 档位换算、主菜单/配置/说明三页、两次按键蓄力
+（含 `real == 0` 时不投）、暂停菜单五项、胜利 51 帧 / 失败 101 帧、
+无敌开关、商店选中框跟随。配合 `check_style.py`（19 脚本 + 39 资源）0 问题、
+`check_i18n.py` 79 个 key 无缺失。
+
+## 25. 越界崩溃 + 蓄力条改成累积（第七轮）
+
+### 25.1 `tickShots` 数组越界
+
+真机报错：
+
+```
+battle.gd:400 @ tickShots(): The calculated index 0 is out of bounds (the array has 0 elements)
+```
+
+原因：`resolveShot()` 打死最后一个敌人时会走 `checkBattleEnd → scheduleExit → clearProjectiles`，
+把 `shots` 整个清空；循环回到 `shots.remove_at(index)` 时数组已经空了。
+`tickEnemyShots()` 有一模一样的隐患（命中打死玩家 → `enemyShots` 被清空）。
+
+两个循环都加了重新校验：
+
+```gdscript
+for index in range(shots.size() - 1, -1, -1):
+	if index >= shots.size():          # 结算流程可能已经清空
+		continue
+	...
+	if index < shots.size():
+		shots.remove_at(index)
+```
+
+### 25.2 蓄力条：逐个累积的雪球
+
+原版 `GameScreen.java:803` 每帧只画**当前档位**那一个 `snow_gauge.png`：
+`(real*5+16)*2, 250`。实机上看起来是"黄条里的雪球一格一格变多"，
+所以改成按 1..real 全部画出来（`ChargeBar`，`script/battle/charge_bar.gd`）：
+档 1 在 x=42，每档 +10px，档 7 到 x=102 —— 正好铺满 `ui.png` 里那条黄条。
+
+![蓄力条 real=7](images/m4-charge-bar.png)
+
+### 25.3 校验
+
+15 项检查全过：
+
+- 蓄力条 `real = 0..7` 时标记数严格等于档位，松开清空
+- 复现原崩溃场景：留 1 血敌人 + 一颗雪球，推进到结算 —— 不报错、`shots` 清空、进入 `Clear`
+- 复现失败场景：玩家 1 血 + 两颗敌方雪球 —— 不报错、`enemyShots` 清空、进入 `Defeat`
+
+## 26. 过场：主角全程可见 + 高潮补音（第八轮）
+
+### 26.1 主角只在 14/51 帧里出现
+
+上一轮为了"忠实还原"，把场景里的 `Player` 藏起来、由过场自己画英雄，
+但只照抄了原版 `ani_step 13–26` 那段 —— 结果 51 帧里只有 14 帧有主角，
+剩下 3 秒多只有一个悬空的手势和横幅，看起来就像"主角被隐藏了"。
+
+现在从第 13 帧起**每一帧都画主角**，白底只保留 13–26（原来的设计）：
+
+```gdscript
+func drawWin() -> void:
+	if step < 13:
+		return
+	if step < 27:
+		draw_rect(Rect2(0, 120, 256, 96), Color.WHITE)
+	drawCentered(HERO_WIN, heroCenterX(), 166)      # ← 全程都画
+	if step >= 28 and step < 50:
+		drawCentered(V_HAND, handCenterX(), 174)
+		if step > 41:
+			drawCentered(VICTORY_ART, 120.0, 120)
+```
+
+失败过场同理：黑条退场（65 帧）后就露出倒地英雄，不再等。
+
+![胜利过场第 45 帧](images/m4-cutscene-win.png)
+
+### 26.2 结算音效其实在播，但播早了
+
+排查结论：**音效有播**。自动化测试里 `Audio.player.playing == true`、
+`stream == 0.wav`（4.07 秒）。问题在时机：
+
+| | 秒 | 画面 |
+|---|---|---|
+| 0.0 | 0.wav 开始播 | 战场定格 |
+| 4.07 | **0.wav 播完** | 刚好是第 41 帧 |
+| 4.2 | 静音 | **VICTORY 横幅亮起**（第 42 帧） |
+
+原版也是这样（`MPlay(7)` 在进入 screen 201 时播），所以高潮那一下本来就没声。
+
+修法：`BattleCutscene` 加一个 `bannerShown` 信号，在第 42 帧（失败第 91 帧）发出来，
+battle 收到后重播一次胜负音 —— 横幅亮起的那一下有声音，并且会一直延续到领奖画面。
+
+```gdscript
+if (mode == Mode.Win and step == 42) or (mode == Mode.Lose and step == 91):
+	bannerShown.emit()
+```
+
+### 26.3 校验
+
+7 项检查全过：过场开头 `playing`/`stream` 正确、51 帧里 39 帧画了主角
+（13 帧起全程）、横幅信号在第 42 帧 / 91 帧触发、之后正常进领奖画面。
+
+> 测试里踩了个坑：GDScript 的 lambda 是**按值捕获**局部变量，
+> 在 lambda 里改 `var fired = false` 外面看不到，得用成员变量。
+
+## 27. 切场景后 `get_viewport()` 为 null（第九轮）
+
+真机报错：
+
+```
+battle.gd:880 @ _unhandled_input(): Cannot call method 'set_input_as_handled' on a null value
+```
+
+`_unhandled_input` 里先 `goVillage()`（内部 `change_scene_to_file`），再调
+`get_viewport().set_input_as_handled()` —— 此时节点已经离开场景树，`get_viewport()` 返回 null。
+
+同一个坑还有三处：`restart`（`reload_current_scene`）、`dev_stage_prev` / `dev_stage_next`（`cycleStage` 也会重载场景）。
+
+修法是把 viewport 提前取到局部变量，并且**先标记已处理、再执行切场景**：
+
+```gdscript
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	# 先存下来：下面几个分支会 change_scene / reload，
+	# 节点一旦离开场景树 get_viewport() 就是 null 了
+	var viewport: Viewport = get_viewport()
+	if viewport == null:
+		return
+	if rewardVisible:
+		if event.is_action("ui_accept") or ...:
+			viewport.set_input_as_handled()
+			goVillage()
+	...
+```
+
+顺带检查了 `title.gd` / `village.gd`：它们的 `change_scene_to_file` 之后没有再碰 `get_viewport()`，
+所以只有 battle 需要改。
+
+### 27.1 校验
+
+用真实 `InputEventKey`（`KEY_ENTER`）在领奖画面触发一次：
+
+| 检查 | 结果 |
+|---|---|
+| 到达领奖画面 | ✓ |
+| 按确认键回村庄 | ✓ |
+| `set_input_as_handled` 的 null 报错 | 已消失 |
+
+> 测试本身触发的是真实场景切换，测试节点会被一起换掉，所以不能靠 `get_tree().quit()`
+> 收尾 —— 得用 `--quit-after` 让进程自己退出，否则会挂住。
+> （第一版测试还踩了另一个坑：`InputEventAction` 不满足 `event is InputEventKey` 的判断，
+> 处理函数直接 early return，看起来像"修好了"其实根本没走到。）
+
+## 28. 说明页改成画道具图标（第十轮）
+
+原版 `screen -33` 是**画图标**的，不是列名字（`GameScreen.java:1173-1183`）：
+
+```java
+fillRect(12, 58, 20, 20);            // 浅黄色块当底
+drawImage(item1.png, 14, 60, 20);    // 图标
+drawImage(txt2.png, 46, 62, 20);     // 右边的说明
+```
+
+之前我用文字行 `"1.眩晕雪球 使敌人眩晕 7 秒"`，名字占了地方又和原版不一致。
+现在改成：**浅黄 20×20 底 + 16×16 图标 + 右侧说明**，不写名字。
+
+![攻击道具页](images/m4-instructions.png)
+![防御道具页](images/m4-instructions-def.png)
+
+### 28.1 图标收进 `Db`
+
+战斗 HUD 和说明页都要这套图标，原来 `battle.gd` 里有一份 `ITEM_TEXTURES` 常量。
+现在收到 `Db.ITEM_ICONS`（**下标就是道具 id**，0 = 普通雪球）+ `Db.itemIcon(id)`，
+越界回退到 0。`battle.gd` 里 6 处 `ITEM_TEXTURES[x]` 一并换成 `Db.itemIcon(x)`。
+
+### 28.2 版面
+
+合并版说明页的 tab 占了 50–134，所以 4 行从 **y=140 起、行距 26**（140/166/192/218），
+刚好落在房子背景上方。第 1 页的按键说明也改成一格一行，避免压到房顶。
+
+### 28.3 校验
+
+13 项检查全过：第 1 页只有文字、第 2/3 页只有图标行；
+第 2 页四格分别是道具 1–4 的贴图、第 3 页是 5–8；
+文案取 `ITEM_{id}_DESC` 且**不含道具名**；`Db.itemIcon` 越界回退正确。
+
+## 29. 结算流程改成「过场 → 村庄 → 金币提示」（第十一轮）
+
+原来的顺序是：过场 → 一屏「Good Job! / 获得金币：N / 按回车键」→ 村庄。
+按实机看到的样子改成：**过场 → 直接回村庄 → 村庄顶部提示获得多少金币**。
+> 这一改在 §35 又被推翻了：原版确实有 `screen 300` 领奖画面，已按原版恢复。
+
+改动：
+
+| 位置 | 内容 |
+|---|---|
+| `battle.gd` | 删掉 `rewardVisible` / `exitTimer` / `onResultClicked` 与整个 result 覆盖层，`onCutsceneFinished()` 直接 `goVillage()` |
+| `battle.tscn` | 删掉 `hud/result` 节点块（dim / title / gold / hint） |
+| `Game.finishBattle` | 金币照旧累加并写进 `lastResult = {won, gold, stage, cleared}` |
+| `village.gd` | `_ready()` 里读 `lastResult.gold`，顶部弹 3 秒「获得金币：N」，读一次就清空 `lastResult`（回商店再回村不会重复弹） |
+| `village.tscn` | 新增 `goldToastBg` / `goldToastLabel`（y=16..32，黑底 60% + 浅黄字） |
+
+![村庄里的金币提示](images/m4-village-gold.png)
+
+> 说明：反编译源码里这一步是 `screen 300`（`GameScreen.java:1218-1228`，`imgMM` 背景 +
+> "Good Job!" + "Acquired" + "Gold: N" + "press any key"），按实机观察改成了村庄提示。
+
+### 29.1 校验
+
+9 项检查全过：村庄弹出提示、文案是刚赚的数额、`lastResult` 只消费一次、
+再进村庄不重复弹、过场播完立刻切村庄（没有中间结算页）、金币确实带过去了。
+
+> 这轮测试又踩了一次「切场景会把测试节点一起换掉」的坑：断言必须写在
+> `advanceStep()` 之后、场景真正切换之前，收尾用 `--quit-after`。
+
+## 30. 战斗顶栏换成原版的「STAGE N」拼字（第十二轮）
+
+之前战斗画面顶部有一条常驻黑条（`hintBar` + `hintLabel`），显示「第 13 关 · A/D 移动 · 空格蓄力 …」。
+**这是我为了好上手自己加的，原版没有**：原版战斗里没有任何常驻提示文字，
+只有开局那一屏拼字动画。
+
+原版做法（`GameScreen.java:898-911`，screen 6 且 `state == 2`）：
+
+```java
+if (ani_step >= 3)  drawImage(imgStage[0], 40, 120, 20);   // S
+if (ani_step >= 6)  drawImage(imgStage[1], 70, 120, 20);   // T
+if (ani_step >= 9)  drawImage(imgStage[2], 100, 120, 20);  // A
+if (ani_step >= 12) drawImage(imgStage[3], 130, 120, 20);  // G
+if (ani_step >= 15) drawImage(imgStage[4], 160, 120, 20);  // E
+if (ani_step >= 19) drawImage(imgStage_num, 190, 120, 20); // 关卡序号
+```
+
+资源是现成的：`word-0..4.png`（S T A G E 五个彩色字母）+ `stage1..4.png`（数字 1–4）。
+`imgStage_num` 取的是 `make_e_num(last_stage % 10, ...)` 的入参，
+也就是**关卡在这所学校里的序号**（1..4，对应 `StageData.index`），不是 11/13/44 这种关卡号。
+
+实现：`StageIntro`（`script/battle/stage_intro.gd`，纯 `_draw`），
+在 `tick()` 最前面推进 20 帧；这期间战斗逻辑不跑、玩家不能操作（对应原版 `state == 2` 时循环 `continue`），
+第 20 帧收起并把操作权交回。
+
+![开局拼字 STAGE 3](images/m4-stage-intro.png)
+
+同时删掉了 `hintBar` / `hintLabel` 两个节点和 `refreshText()` 里那行赋值，
+CSV 里只给这条顶栏用的 `HINT_STAGE` / `HINT_CONTROLS` 也一并删掉。
+
+### 30.1 校验
+
+12 项检查全过：开局显示拼字层、玩家不能动、序号取对（关卡 13 → 3）、
+字母按帧出现、第 20 帧收起并交回操作、拼字期间 `tickCount` 不动、结束后才推进。
+
+## 31. 存档与设置的完整体检（第十三轮）
+
+用一份覆盖全流程的测试把这两块验了一遍，**34 项全过**。
+
+### 31.1 存档 `save.cfg`
+
+| 检查 | 结果 |
+|---|---|
+| 新档初值：0 金币 / 关卡 11 / 0 魔力 / 未通关 / 5 格背包（冰球×2 + 糖果） | ✓ |
+| 新档立刻落盘（`hasSave()` = true） | ✓ |
+| 写盘内容：`gold / stage / mana / bag`（含每格的 `id` 与 `uses`） | ✓ |
+| 清空内存后 `continueGame()` 读回全部字段 | ✓ |
+| 战斗结算自动存：`finishBattle` 之后文件里 `stage` 已是新值 | ✓ |
+| 打完 44 置 `cleared`，重启后仍在 | ✓ |
+| 没存档时 `continueGame()` 返回 false，不崩 | ✓ |
+
+落盘时机（和原版一致，只在这些节点写）：
+`newGame()`、`finishBattle()`、商店 `buy()`、以及设置项的任何改动。
+
+### 31.2 设置 `settings.cfg`
+
+| 字段 | 检查 |
+|---|---|
+| `locale` | 改成 zh_CN → 文件里是 zh_CN → 重启读回 |
+| `soundOn` | 关掉后 `Audio.play()` 真的不发声，打开能播 |
+| `vibrationOn` | 落盘/读回 |
+| `speedLevel` | 2 → `tickSeconds() = 0.1824`（0.1 × 31/17） |
+| `invincible` | 打开后 `checkPlayerHit` 不掉血 |
+
+### 31.3 已知的"没做"
+
+- **不存战斗中途状态**：打一半退出，这一场等于没打（没有结算，物品也没消耗）—— 和原版一致。
+- **单存档**：原版也是一个档，没做多槽位。
+- **导出后的存档位置**：`GamePaths` 里"导出 → exe 旁边"的逻辑有单测（`resolveFor` 四种组合），
+  但没真正导出过 exe（缺导出模板），所以这条只验证到逻辑层。
+- 设置文件是**明文 ConfigFile**，玩家可以改（原版那个打包 int 也一样能改）。
+
+## 32. 雪球阴影 / 尸体消失 / 过场停留（第十四轮）
+
+### 32.1 雪球阴影
+
+原版每颗雪球底下都画一张 `shadow0.png`（14×8 纯黑椭圆，锚点居中）：
+
+```java
+drawImage(imgShadow, snow_x * 5 * 2, (snow_y * 7 + 4) * 2, 3);      // 英雄的球
+drawImage(imgShadow, e_snow_x[b] * 2, (e_snow_y[b] * 6 + 17) * 2, 3); // 敌方雪球
+```
+
+现在英雄球和敌方球都带阴影，跟随球移动、压在球下缘（两者 x 对齐，阴影中心比球心低约 6px，
+和原版一致）。球被移除时阴影一起 `queue_free`。
+
+![雪球与阴影](images/m4-ball-shadow.png)
+
+### 32.2 敌人死亡后消失
+
+原版死亡不是立刻移除（`GameScreen.java:2037-2040` + `1386-1399`）：
+
+```java
+e_idx[i] = 2;        // 倒地帧
+dis_count[i] = -1;   // 之后每帧 -1，到 -10 才
+e_x[b] = -10;        // 真正不再绘制
+e_t_num--;           // 存活计数 -1
+```
+
+即"倒地帧放 10 帧 → 消失 → 这时才算这一场打完"。
+之前我让尸体永远留在场上，而且一死就判赢。现在：
+
+- `Enemy.DEATH_TICKS = 10`，死亡时置倒计时，`tickDeath()` 归零时 `visible = false`
+- `checkBattleEnd()` 把 `isVanishing()`（尸体还在）也算作"没打完"，
+  所以胜利过场是在**最后一个尸体消失之后**才开始——和原版节奏一致
+
+![尸体（倒地帧）](images/m4-corpse.png)
+
+### 32.3 过场：主角不再"短暂消失"，结尾也不再一闪而过
+
+两个毛病其实是同一段代码造成的：
+
+1. `drawWin()` 原来只在 `step >= 13` 才画主角，前 13 帧（1.3 秒）白底和人都没有 →
+   看起来就是"玩家短暂消失再出现"。现在**从第 0 帧就画主角**，白底仍只留在 13–26。
+2. 过场播完立刻 `change_scene_to_file` 切村庄，VICTORY 横幅只亮了 0.9 秒。
+   现在加了一个 `HOLD_SECONDS = 2.0` 的停留阶段：播完后停在最后一帧 2 秒再回村庄。
+
+![过场停留](images/m4-cutscene-hold.png)
+
+### 32.4 校验
+
+21 项检查全过：英雄球/敌方球都带 `shadow0.png` 且位置在球下方、
+死亡后尸体保留 `DEATH_TICKS` 帧再消失、尸体没消失前 `phase` 一直是 `Play`、
+消失后立刻 `Clear`、过场从 `step = 0` 就在、播完进入 `holding` 且 2 秒后才结束。
+
+## 33. 村庄回主菜单（第十五轮）
+
+原版村庄按**左软键（屏幕左下那个 OPTIONS）**回主菜单，`GameScreen.java:2419-2423`：
+
+```java
+} else if (paramInt == 42 || paramInt == -6) {   // 42 = '*'，-6 = 左软键
+    destroyImage(3);
+    loadImage(2);
+    this.screen = 2;      // screen 2 = 主菜单
+    this.m_mode = 1;
+}
+```
+
+之前重制版的村庄是**死路**：只能进商店/进学校，没有任何回标题的入口。
+
+### 33.1 实现
+
+- 村庄里按 **Esc**（对应 `pause` 动作）→ `goTitle()` 回标题
+- 商店开着时第一次 Esc 只关商店，再按一次才回标题（和原版"软键先退当前层"一致）
+- `goTitle()` 带 `leaving` 防重入
+
+### 33.2 回主菜单不重放开场
+
+标题场景的 `_ready` 会先播 logo → 发行商闪屏。从村庄/暂停菜单回来不该重放
+（原版 `goto_menu()` 是直接进 screen 2）。
+
+加了个 `Game.skipBootIntro` 标记：切场景前置 true，标题 `_ready` 里消费掉并直接把
+`phase` 设成 `Menu`。战斗暂停菜单的「Main Menu」也走同一条路。
+
+### 33.3 校验
+
+10 项检查全过：标题带标记时直接进主菜单且标记被消费、商店里第一次 Esc 只关商店、
+暂停菜单 Main Menu 会设标记、村庄 Esc 会置 `leaving` 并设标记。
+
+## 34. Speed 档位：确认生效，并补上蓄力速度（第十六轮）
+
+### 34.1 结论：本来就在生效
+
+`Settings.tickSeconds()` 按原版 `game_speed` 的比例换算（以档 4 = 0.1 秒/tick 为基准）：
+
+| 档位 | tick | 相对默认 |
+|---|---|---|
+| 1 | 0.2235 s | 0.45x |
+| 2 | 0.1824 s | 0.55x |
+| 3 | 0.1412 s | 0.71x |
+| 4 | 0.1000 s | 1.00x（基准） |
+| 5 | 0.0471 s | **2.13x** |
+
+实测 1 秒内战斗逻辑 tick 数：档 1 走 **4** tick、档 5 走 **21** tick —— 差 5 倍，肉眼很明显。
+`battle.tickSeconds` 和 `player.tickSeconds` 都在场景 `_ready` 里从 Settings 取，所以改完档位
+下一场战斗就生效。
+
+### 34.2 顺手修的不一致：蓄力速度没跟着变
+
+原版蓄力是**按 tick 涨的**（`setPower()` 每 tick `snow_pw++`，22 tick 蓄满），
+所以调快档位后蓄力也会变快。之前我按**真实时间**累加 `charge`，
+结果档 5 下敌人快 2.13 倍、蓄力却还是 2.2 秒——手感完全不是原版。
+
+改成按比例缩放：
+
+```gdscript
+var rate: float = Settings.BASE_TICK / maxf(tickSeconds, 0.001)
+charge = minf(charge + delta * rate, Db.balance.chargeFullSeconds)
+```
+
+实测蓄满时间：档 1 = **4.70 s**、档 4 = **2.12 s**、档 5 = **1.00 s** —— 和 tick 数一致。
+
+### 34.3 没跟着变的东西（有意）
+
+- **胜负过场**仍是 0.1 秒/帧（5.1 秒），不随 Speed 变：过场是演出，不该被玩法速度影响。
+- 特效淡出、消息停留、血条显示时长都是真实时间，不随档位变。
+
+## 35. 领奖画面恢复 + 失败过场黑屏修正 + 冰冻文案（第十七轮）
+
+### 35.1 领奖画面按原版恢复（推翻 §29 的改动）
+
+原版 `screen 300`（`GameScreen.java:1218-1228`）画的是：
+
+```java
+drawImage(imgMM, 0, 0, 20);                          // 菜单背景
+setColor(0xFFFFCC); drawString("Good Job!", 30, 50);
+setColor(0xCCFF66); drawString("Acquired", 30, 86);
+                    drawString("Gold:", 96, 118);
+                    drawString(String.valueOf(gold), 184, 120);
+setColor(0xFFFFCC); drawString("press any key", 20, 170);
+                    drawString("to continue", 74, 198);
+```
+
+现在按这个版面还原：`mm.png` 当底 + `Good Job!` / `Acquired` / `Gold: N` / `press any key to continue`，
+**按任意键（或点击）回村庄**，15 秒没人理也会自动回去（防卡死）。
+
+![领奖画面](images/m4-reward.png)
+
+村庄顶部那条「获得金币」提示随之删掉（金币现在只在领奖画面出现一次）。
+
+### 35.2 失败过场：修两个 bug
+
+原版失败动画（`GameScreen.java:1198-1217`）是 11 条横向黑条把画面"拉黑"：
+
+| 帧 | 内容 |
+|---|---|
+| 0–29 | 偶数行黑条从左侧长满（宽 24 → 256） |
+| 30–64 | 奇数行黑条再一条条补满，填掉缝隙 |
+| 65–100 | 整屏已黑，画倒地英雄；90+ 叠 YOU LOSE |
+
+之前有两个问题，都源于"原版每帧不擦画布、Godot 每帧重画"：
+
+1. **第 30 帧黑条整片消失**：第二阶段的公式从 0 宽度重新开始，第一阶段的黑条没被补画 → 画面闪回战场。
+2. **第 65 帧之后没有黑底**：第三阶段只画英雄，前两阶段的黑条没留下 → 白底上躺个人。
+
+修法是在每个阶段把前面阶段的黑条**显式补画**：
+
+```gdscript
+if step < 65:
+    var evenWidth: float = 256.0 if step >= 30 else minf(float(step * 4 + 12) * 2.0, 256.0)
+    for bar in 11:
+        draw_rect(Rect2(0, bar * 20, evenWidth, 10), black)      # 偶数行（前一阶段保持铺满）
+    if step >= 30:
+        for bar in 11:                                            # 奇数行继续长
+            ...
+else:
+    draw_rect(Rect2(0, 0, 256, 320), black)                       # 整屏黑
+    drawCentered(HERO_LOSE, ...)
+```
+
+![失败过场（全黑 + 倒地）](images/m4-cutscene-lose.png)
+
+### 35.3 冰冻文案改回原版的"7 秒"
+
+原版说明图（`txt2.png`）写的是 **"Freezing the enemies for 7 sec."**，
+而实际代码给的是 65 tick（6.5 秒）——原文自己就不一致。
+`ITEM_3_DESC` 改成原版文案（中英都写 7 秒），机制仍是 65 tick。
+
+### 35.4 校验
+
+13 项检查全过：胜/负都进领奖画面、`Good Job` / `Acquired` / `Gold:` / 数值 / 按任意键提示齐全、
+按回车切村庄、冰冻文案含 7。
+
+## 36. 过场底部 HUD 固定（第十八轮）
+
+之前过场一开始就 `hud.visible = false`，整块屏幕都被黑条/白框当成"结算画面"处理。
+实际原版不是这样：`screen 200 / -201` 只重画战场那截，**画布不擦，底部那条 HUD
+（血条 / 道具槽 / 魔力 / 武器框 + SNOWBALL FIGHT 横幅）会原样留在画面上**。
+
+而且黑条本来也够不到那里：11 条横条铺到 `y = 210`，下面是 `210..320` 的 HUD 区。
+
+改动：
+
+| 位置 | 之前 | 现在 |
+|---|---|---|
+| `battle.scheduleExit()` | `hud.visible = false` | 不动 HUD（保持可见） |
+| `cutscene.drawLose()` 第三阶段 | `Rect2(0, 0, 256, 320)` 全屏黑 | `Rect2(0, 0, 256, FIELD_BOTTOM=210)` 只铺战场 |
+
+顺带的层序正好合适：`hud` 是 `CanvasLayer`（layer 1），`cutscene` 是普通 `Node2D`（layer 0），
+所以黑条和白框天然画在 HUD **下面**，不用额外裁剪。
+
+![失败过场：只有上面变黑](images/m4-cutscene-lose.png)
+![胜利过场](images/m4-cutscene-win.png)
+
+### 36.1 校验
+
+截图逐帧看过：失败过场第 20 / 50 / 75 帧、胜利过场第 45 帧，底部 HUD 与
+SNOWBALL FIGHT 横幅都保持原样，黑/白只覆盖 0..210 的战场。
+
+## 37. 补最后一排黑条 + 精灵按列居中（第十九轮）
+
+### 37.1 失败过场少了一排黑
+
+11 条黑条：偶数行 `0..210`、奇数行 `10..220`，两批合起来才铺满 `0..220`。
+我在第三阶段（65 帧之后）只补了 `0..210`，于是 `210..220` 那条留白 —— 看起来就是"少了一行黑"。
+`FIELD_BOTTOM` 改成 **220**，黑底正好接到 HUD 上沿。
+
+![失败过场](images/m4-cutscene-lose.png)
+
+### 37.2 玩家左右不对称：其实是居中方式错了
+
+原版所有角色都是 `HCENTER | TOP` 绘制的（`drawImage(img, h_x*5*2, ..., 17)`），
+列中心就是 `col * 10`。我这边精灵是**左对齐**（`centered = false`）画的，于是：
+
+| 位置 | 之前（左对齐） | 现在（居中） |
+|---|---|---|
+| 第 2 列（最左） | 像素 20..56 | 2..38 |
+| 第 23 列（最右） | 像素 **230..266（右边被切掉 10px）** | 212..248 |
+
+所以"左右不对称"不是列范围（`2..23` 和原版一致，没动），是右边被裁掉了。
+
+改法：
+
+- `player.tscn` / `enemy.tscn` 的 `sprite` 与 `statusIcon` 去掉 `centered = false`（默认就是居中）
+- 玩家：`position = (col*10, heroY + 24)`（贴图统一 48 高，中心在 top+24），状态图标跟着下移
+- 敌人：新增 `updateAnchor()`，x 按列居中、**y 按当前帧高度把顶点钉在行首**
+  （各帧高 32 / 24 / 30，不重算的话倒地帧会往下坠），并接上 `frame_changed` / `animation_changed`
+- 血条 `barBg/barFill` 从 `x 28..34` 挪到 `14..20`（现在相对列中心）
+- 过场的 `heroCenterX()` 从 `heroX() + 18` 改成 `heroX()`（列中心）
+
+顺带修好一个隐藏问题：雪球的出生点是 `col*10`，之前精灵画在 `col*10+18`，
+所以球是从主角**左边**冒出来的；现在两者对齐了。
+
+### 37.3 校验
+
+12 项检查全过：越界被夹到 2 / 23、最左像素 2、最右像素 248（不再 266）、
+玩家与敌人第 10 列中心都是 100、y 仍是 top+24、`FIELD_BOTTOM = 220`。
+
+## 38. 小怪其实有两种外观（第二十轮）
+
+原版每场战斗开局随机挑一种小怪外观（`GameScreen.java:424-436`，在 `loadImage(6)` 里）：
+
+```java
+if (get_random(2) == 0) {
+  for (b = 0; b < 4; b++) imgEnemy[b] = Image.createImage("/enemy0" + b + ".png");
+} else {
+  for (b = 0; b < 4; b++) imgEnemy[b] = Image.createImage("/enemy1" + b + ".png");
+}
+```
+
+两种是**同一个敌人、不同长相**：
+
+| 资源 | 长相 |
+|---|---|
+| `enemy0*.png` | 黑发男孩，橙色耳朵毛，蓝红配 |
+| `enemy1*.png` | 棕金发、扎蝴蝶结的女孩，红紫配 |
+
+之前只用到了 `enemy_frames.tres`（enemy0*），第二套四张图一直躺在 `assets/sprites` 里没用上。
+
+![第二套小怪](images/m4-enemy-skin.png)
+
+### 38.1 实现
+
+- 新增 `assets/frames/enemy2_frames.tres`（enemy10–13，动画结构与第一套一致）
+- `Enemy.ENEMY_FRAMES` 两套 + `useSkin(skin)`（Boss 不受影响）
+- `Battle._ready()` 里 `enemySkin = randi() % 2`，`spawnEnemies()` 对每只小怪调 `useSkin()`
+
+原版是整个 `imgEnemy` 数组一起换，所以**同一场战斗里所有小怪长相一致**，这点也照做了。
+
+### 38.2 顺带修：状态图标没跟着居中
+
+精灵改成 `centered = true` 后 `position` 变成"中心点"，状态图标原来写的 `-42 / -24`
+是按"左上角"算的，结果冰块贴到了头上。
+
+原版是 `HCENTER|TOP`，贴顶坐标写死为（`GameScreen.java:773-775`）：
+
+| 图标 | 贴顶 y | 尺寸 |
+|---|---|---|
+| `hyo0`（懵） | 148 | 28×14 |
+| `hyo1`（冰） | 166 | 36×40 |
+
+现在改成 `top - 节点y + 图标高/2` 动态换算，冰块正好罩住主角 166..206（下面 8px 露腿，
+和原版一致），懵圈图标浮在头顶 148..162。敌人那边同样处理。
+
+### 38.3 校验
+
+8 项检查全过：两套资源都在、idle 贴图不同、换皮后同场全部一致、Boss 不被换、
+两套各截一张图确认长相不同；状态图标位置截图核对过。
+
+## 39. 冰冻图标位置修正（第二十一轮）
+
+§38.2 说"改成 `top - 节点y + 图标高/2` 动态换算" —— 那次只把**敌人**那段换掉了，
+**玩家**那段因为原文是 `elif status == "frozen"` 而我的匹配串写成了 `else`，
+替换静默失败，代码还是老的 `-42 / -24`。结果：
+
+| | 旧（错） | 现在 |
+|---|---|---|
+| 冰块 top | 146（比原版高 20px） | **166** ✓ |
+| 懵圈 top | 141（高 7px） | **148** ✓ |
+
+`refreshStatusIcon()` 现在真的走换算：
+
+```gdscript
+func statusIconY(topY: float, animName: StringName) -> float:
+	var height: float = statusIcon.sprite_frames.get_frame_texture(animName, 0).get_height()
+	return topY - position.y + height * 0.5   # 贴顶 → 中心
+```
+
+实测（主角节点 y=190）：冰块 `statusY = -4` → top = 166，懵圈 `statusY = -35` → top = 148，
+和 `GameScreen.java:773-775` 一致。截图确认冰块罩住主角 166..206、只露鞋（原版就是这样）。
+
+> 教训：`str.replace` 不匹配时不会报错。这轮之后凡是替换脚本都会加 `if old not in t: raise`。
+
+## 40. 敌人血条位置修正（第二十二轮）
+
+原版血条（`GameScreen.java:825`，只在被打中后的几帧显示）：
+
+```java
+fillRect((e_x*5 + 8)*2, (e_y*5 + 5)*2, 6, 30);   // 红底
+fillRect((e_x*5 + 8)*2, (e_y*5 + 5)*2, 6, (15 - 15*hp/max)*2);  // 深灰从上往下盖
+```
+
+关键点：**血条顶边和精灵顶边是同一个 y**（都是 `(e_y*5+5)*2`），
+Boss 的 x 是 `(e_x*5+12)*2`（+24），小怪是 +16。
+
+之前我把"居中"改完之后血条还是按旧原点（精灵左上角）算的，
+结果整体挂在中心点下方 16px，还多加了 8px，一共低 24px。
+
+现在在 `updateAnchor()` 里统一算：
+
+```gdscript
+func barTopY() -> float:
+	return -frameHeight() * 0.5          # 精灵顶 = 中心 - 半高
+
+func updateBarRect() -> void:
+	var barX: float = 24.0 if isBoss else 16.0
+	...
+```
+
+实测（row=2 的敌人）：精灵顶 = 30，血条绝对 y = 30 ✓，x = 列中心 + 16 ✓，
+20/30 血时深灰盖 30..40（10px = 损失的三分之一）✓。
+
+顺带把敌人状态图标也对齐了：原版贴顶在 `(e_y*5+1)*2` = **精灵顶 - 8**，之前算成了精灵顶。
+
+## 41. 重写 README，去掉逆向工具链的介绍（第二十三轮）
+
+`README.md` 原来更像"逆向记录"而不是"游戏工程说明"：讲了 jar 里的类文件、
+反编译源码怎么复现、`doc/tools/java_class_probe.py` 怎么用。按要求全部移除。
+
+### 41.1 `README.md`
+
+| 删除 | 原因 |
+|---|---|
+| 「反编译源码 `GameScreen.java` 的复现方法见 doc/README.md §6」 | 提取/反编译流程，与玩游戏无关 |
+| 「逆向工具：`doc/tools/java_class_probe.py`」 | py 工具介绍 |
+
+同时把内容补到最新：
+
+- 结构树不再写 "原版素材"，改成"素材与动画资源"
+- 控制表补上「村庄 `Esc` 回主菜单」
+- 状态表补「两种小怪外观」「开局 STAGE N 拼字」「胜负过场后接领奖画面」「道具页画图标」
+- i18n 条数 52 → **79**
+- 「原始物证」改名「对照原版」，只留"原版在哪 + 怎么用模拟器跑一遍"，不再讲 jar 内部结构
+
+### 41.2 `doc/README.md`
+
+- §2 分析方法里去掉 `java_class_probe.py` 的命令，改成"回查指令流"
+- 配套文件里的三条 py 工具说明删除（`java_class_probe` / `check_style` / `check_i18n`）
+- 删掉整节「§6 复现分析」（原本就是 `java_class_probe.py` 的用法），原 §7 顺延为 §6
+- `images/m4-*.png` 的清单改成实际存在的 17 张
+
+> 两个 lint 脚本本身保留：`code_design.md` 里仍然要求"改完代码跑一次
+> `python doc/tools/check_style.py` / `check_i18n.py`"，只是不再写进 README。
+
+> ⚠️ 本节结论（27 张全提交）在 §43 被推翻：开发过程截图改为不发布，只留 5 张。
+
+## 42. 图片清单与"必须提交"体检（第二十四轮）
+
+### 42.1 doc/images：27 张，全部要提交
+
+合计 0.5 MB，`.gitignore` 没有排除 `doc/images/`。文档里的相对链接直接指向这些文件，
+缺一张就是一处裂图。已在 [doc/README](README.md) §4 加了**逐张标记表**：
+
+| 标记 | 含义 | 数量 |
+|---|---|---|
+| ✅ 现行 | 当前正文 / README 正在引用 | 21 |
+| ⚠️ 历史 | `m0`/`m1` 里程碑截图；`m2-menu` / `m2-shop` / `m3-settings`（已被 m4 版取代）；`m4-village-gold`（功能已删） | 6 |
+
+其中 `m4-village-gold.png` 记录的是 §29 那个"村庄金币提示条"，该功能在 §35 已删掉，
+保留只为留档。
+
+`git ls-files` 显示 **11 张已入库，16 张 `m4-*.png` 还是未跟踪**，需要一起提交。
+
+### 42.2 更要紧的：有 8 个源码文件没入库
+
+顺手体检发现，如果现在直接推到 GitHub，**clone 下来是跑不起来的**：
+这些新文件都还是未跟踪状态（`??`）。
+
+| 文件 | 为什么必须有 |
+|---|---|
+| `script/battle/stage_intro.gd`(+`.uid`) | `battle.tscn` 挂着这个脚本，缺了场景加载失败 |
+| `script/battle/cutscene.gd`(+`.uid`) | 胜负过场 |
+| `script/battle/charge_bar.gd`(+`.uid`) | 蓄力条 |
+| `script/battle/slot_frames.gd`(+`.uid`) | 背包格子边框 |
+| `script/village/shop_cursor.gd`(+`.uid`) | 商店选中框 |
+| `script/util/game_paths.gd`(+`.uid`) | 存档路径（`Settings` / `Game` 都依赖） |
+| `assets/frames/enemy2_frames.tres` | `enemy.gd` 里 `preload`，缺了第二套小怪直接报错 |
+| `icon.png` + `icon.png.import` | `project.godot` 的 `config/icon` |
+
+一条命令解决：
+
+```powershell
+git add doc/images doc/tools \
+        snowball-fight/script snowball-fight/assets/frames/enemy2_frames.tres \
+        snowball-fight/icon.png snowball-fight/icon.png.import
+```
+
+> `.uid` 和 `.import` 必须一起提交（Godot 4 靠它们稳定引用资源）；
+> `.gitignore` 只挡 `_*.gd` / `_*.tscn` 那类临时脚手架，不会误伤这些。
+
+## 43. 开发过程截图与 py 工具不入库（第二十五轮）
+
+按"其他人也不关心开发过程"的意见，`.gitignore` 增加两条：
+
+```gitignore
+# doc/images 里只发布示意图和 README 首页的图，其余都是开发时逐帧对照的截图
+doc/images/*
+!doc/images/grid-model.png
+!doc/images/village-map.png
+!doc/images/m2-title.png
+!doc/images/m2-village.png
+!doc/images/m3-victory.png
+
+# doc/tools：风格检查 / i18n 检查 / 反编译探针，只在本地开发时用
+doc/tools/
+```
+
+### 43.1 发布面
+
+| 类别 | 数量 | 说明 |
+|---|---|---|
+| ✅ 随仓库发布 | **5** | `grid-model` / `village-map`（示意图）+ `m2-title` / `m2-village` / `m3-victory`（README 首页三张） |
+| 🚫 仅本地 | **22** | `m0`/`m1` 里程碑、`m2-menu`/`m2-shop`/`m3-settings`、全部 `m4-*` |
+
+后果是有意的：doc/07 正文里那些 m4-\* 截图链接在本机能看、在 GitHub 上失效。
+doc/README 的图片清单表跟着加了「发布」一列，逐张标了 ✅/🚫。
+
+### 43.2 已经入库的要先摘掉索引
+
+`.gitignore` 只对**未跟踪**文件生效，之前已提交的 6 张得手动摘掉：
+
+```powershell
+git rm --cached doc/images/m0-battle.png doc/images/m1-battle.png `
+                 doc/images/m2-menu.png   doc/images/m2-shop.png `
+                 doc/images/m3-settings.png doc/images/m4-village-all.png
+```
+
+`--cached` 只删索引、保留工作区文件，所以本地照旧能看。
+现在 `git ls-files doc/images` 只剩那 5 张。
+
+> `git check-ignore` 对**已跟踪**文件永远返回"未忽略"，要加 `--no-index` 才能看到匹配的规则，
+> 判断"哪些已入库的图需要摘掉"时注意这点。
+
+### 43.3 仍然必须提交的
+
+`doc/tools` 排除之后，`code_design.md` 里"改完跑一次 `check_style.py` / `check_i18n.py`"
+就变成只有本地有脚本的人能做 —— 这是有意的取舍，两个脚本是给本仓库维护者用的。
+§42.2 列的那 8 组源码（`stage_intro.gd` / `cutscene.gd` / `game_paths.gd` 等）一个都不能少，
+否则 clone 下来跑不起来。

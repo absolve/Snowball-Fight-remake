@@ -14,6 +14,7 @@ config/name="Snowball Fight Remake"
 config/description="Godot 重制版：J2ME / 诺基亚 S40 时代的雪球对战游戏。逆向文档见 doc/"
 run/main_scene="res://scene/boot/title.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://icon.png"
 
 [autoload]
 

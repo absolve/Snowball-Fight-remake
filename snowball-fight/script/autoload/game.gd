@@ -1,13 +1,12 @@
 extends Node
 ## 进度状态 + 存档（autoload 名：Game）。
 ##
-## 存档在 user://save.cfg（ConfigFile）。比原版多存两样：
+## 存档路径由 [GamePaths] 决定：导出后放 exe 旁边，编辑器 / Web 用 `user://`。
+## 比原版多存两样：
 ##   - `cleared`：显式通关标记（原版靠 state == 10，进战斗就被冲掉）
 ##   - `bag`：背包（原版不入档，重启回到初始背包）
 ##
 ## 原版存档格式见 doc/00-overview §4（一个 int 打包 gold/stage/mana）。
-
-const PATH: String = "user://save.cfg"
 
 signal changed
 
@@ -23,6 +22,8 @@ var pendingStage: int = 0
 var pendingAdvances: bool = false
 ## 上一战的结果，供结算画面用
 var lastResult: Dictionary = {}
+## true = 从村庄/暂停菜单回主菜单，标题要跳过 logo 与闪屏（原版 goto_menu 直接进 screen 2）
+var skipBootIntro: bool = false
 
 
 func _ready() -> void:
@@ -31,8 +32,12 @@ func _ready() -> void:
 
 # ---- 新档 / 读档
 
+func savePath() -> String:
+	return GamePaths.file(GamePaths.SAVE_FILE)
+
+
 func hasSave() -> bool:
-	return FileAccess.file_exists(PATH)
+	return FileAccess.file_exists(savePath())
 
 
 func newGame() -> void:
@@ -45,7 +50,7 @@ func continueGame() -> bool:
 	if not hasSave():
 		return false
 	var config: ConfigFile = ConfigFile.new()
-	if config.load(PATH) != OK:
+	if config.load(savePath()) != OK:
 		return false
 	gold = int(config.get_value("save", "gold", 0))
 	stage = int(config.get_value("save", "stage", Db.balance.firstStage))
@@ -66,7 +71,7 @@ func save() -> void:
 	config.set_value("save", "mana", mana)
 	config.set_value("save", "cleared", cleared)
 	config.set_value("save", "bag", bag)
-	config.save(PATH)
+	config.save(savePath())
 
 
 func resetMemory() -> void:

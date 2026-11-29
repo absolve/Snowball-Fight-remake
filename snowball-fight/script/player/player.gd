@@ -13,7 +13,9 @@ signal threw(real: int, weaponId: int)
 ## 血量归零
 signal died
 
-const TICK: float = 0.1
+## 状态图标的"贴顶"坐标（原版绝对值）
+const STATUS_GROGGY_TOP: float = 148.0
+const STATUS_FROZEN_TOP: float = 166.0
 const MOVE_COOLDOWN_TICKS: int = 2
 const THROW_POSE_TICKS: int = 4
 const START_COL: int = 12
@@ -37,6 +39,8 @@ var moveCooldown: int = 0
 var stepTicks: int = 0
 var throwPose: int = 0
 var tickAcc: float = 0.0
+## 一个逻辑 tick 的秒数，由 Settings 的 Speed 档位决定
+var tickSeconds: float = Settings.BASE_TICK
 ## 结算姿势：&"" / &"win" / &"lose"
 var resultPose: StringName = &""
 
@@ -60,6 +64,7 @@ func reset() -> void:
 	charge = 0.0
 	resultPose = &""
 	active = true
+	tickSeconds = Settings.tickSeconds()
 	moveCooldown = 0
 	stepTicks = 0
 	throwPose = 0
@@ -71,7 +76,8 @@ func reset() -> void:
 func placeAt(newCol: int) -> void:
 	var data: BalanceData = Db.balance
 	col = clampi(newCol, data.heroColumnMin, data.heroColumnMax)
-	position = Vector2(col * data.columnWidth, data.heroY)
+	# 原版是 HCENTER|TOP：列中心对齐 col*10；贴图 48 高，所以中心在 top+24
+	position = Vector2(col * data.columnWidth, data.heroY + 24.0)
 
 
 func isFrozen() -> bool:
@@ -90,9 +96,11 @@ func startCharge() -> void:
 func releaseCharge() -> void:
 	if not charging:
 		return
+	# 原版 real == 0 时按不动（`real_snow_pw > 0` 才 make_attack），继续蓄力
+	var real: int = Combat.chargeToReal(charge)
+	if real <= 0:
+		return
 	charging = false
-	# 原版 real == 0 时按不动；这里放宽成"最低档"，避免快速点击被吞
-	var real: int = maxi(1, Combat.chargeToReal(charge))
 	charge = 0.0
 	throwPose = THROW_POSE_TICKS
 	threw.emit(real, weapon)
@@ -171,14 +179,24 @@ func updateAnimation() -> void:
 		playAnimation(&"idle")
 
 
+## 原版状态图标是 HCENTER|TOP：hyo0（懵）贴顶 y=148、hyo1（冰）y=166
+## （`GameScreen.java:773-775`）。精灵已改成居中，所以要把"顶"换算成中心。
+func statusIconY(topY: float, animName: StringName) -> float:
+	var height: float = 16.0
+	var texture: Texture2D = statusIcon.sprite_frames.get_frame_texture(animName, 0)
+	if texture != null:
+		height = float(texture.get_height())
+	return topY - position.y + height * 0.5
+
+
 func refreshStatusIcon() -> void:
 	statusIcon.visible = not status.is_empty()
 	if status == "groggy":
 		statusIcon.play(&"groggy")
-		statusIcon.position = Vector2(0, -18)
+		statusIcon.position = Vector2(0, statusIconY(STATUS_GROGGY_TOP, &"groggy"))
 	elif status == "frozen":
 		statusIcon.play(&"frozen")
-		statusIcon.position = Vector2(0, 0)
+		statusIcon.position = Vector2(0, statusIconY(STATUS_FROZEN_TOP, &"frozen"))
 
 
 # ---- 每个原版 tick 推进一次
@@ -222,11 +240,16 @@ func tickMove() -> void:
 	placeAt(col)
 
 
+## 原版是**两次按键**（`GameScreen.java:2288-2297`）：
+## 第一次按下开始蓄力（之后自己涨，不用按住），再按一次才投出；
+## 还没蓄到第 1 档时按不动，会继续蓄。
 func handleThrowInput() -> void:
-	if Input.is_action_just_pressed("throw"):
-		startCharge()
-	elif charging and Input.is_action_just_released("throw"):
+	if not Input.is_action_just_pressed("throw"):
+		return
+	if charging:
 		releaseCharge()
+	else:
+		startCharge()
 
 
 # ---- Godot 内置虚函数放最后
@@ -237,8 +260,11 @@ func _physics_process(delta: float) -> void:
 	# 按下/松开在 60 Hz 里收，避免 10 Hz tick 漏掉快速点击
 	handleThrowInput()
 	if charging:
-		charge = minf(charge + delta, Db.balance.chargeFullSeconds)
+		# 原版蓄力是按 tick 涨的（每 tick snow_pw++，22 tick 蓄满），
+		# 所以 Speed 档位一变，蓄力快慢要跟着变，否则快档下敌人变快了、蓄力却没变。
+		var rate: float = Settings.BASE_TICK / maxf(tickSeconds, 0.001)
+		charge = minf(charge + delta * rate, Db.balance.chargeFullSeconds)
 	tickAcc += delta
-	while tickAcc >= TICK:
-		tickAcc -= TICK
+	while tickAcc >= tickSeconds:
+		tickAcc -= tickSeconds
 		tick()

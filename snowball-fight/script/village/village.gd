@@ -9,6 +9,7 @@ extends Node2D
 ## 本类**不负责**进度推进（Game.enterSchool）与商店定价（Db.itemsOfShop）。
 
 const BATTLE_SCENE: String = "res://scene/battle/battle.tscn"
+const TITLE_SCENE: String = "res://scene/boot/title.tscn"
 const START_COL: int = 57
 const START_ROW: int = 65
 const STEP_COL: int = 7
@@ -17,7 +18,6 @@ const H_MIN: int = 22
 const H_MAX: int = 92
 const V_MIN: int = 34
 const V_MAX: int = 90
-const SHOP_SLOT_STEP: float = 32.0
 
 ## 商店美术：shop0 = 道具店（道具 1–4），shop1 = 药妆店（道具 5–8）。
 ## 这个对应关系容易搞反：GameScreen.java:485-489 里 m_mode 1 → shop0，
@@ -38,6 +38,8 @@ var shelf: int = 0
 ## 0 = BUY，1 = EXIT
 var menuIndex: int = 0
 var toastTime: float = 0.0
+## 已经请求回主菜单
+var leaving: bool = false
 
 @onready var hero: Sprite2D = $hero
 @onready var hintLabel: Label = $hud/hintLabel
@@ -46,8 +48,7 @@ var toastTime: float = 0.0
 @onready var bannerLabel: Label = $hud/bannerLabel
 @onready var shopRoot: Node2D = $hud/shop
 @onready var shopImage: Sprite2D = $hud/shop/shopImage
-@onready var shelfCursor: ColorRect = $hud/shop/shelfCursor
-@onready var menuCursor: ColorRect = $hud/shop/menuCursor
+@onready var shopCursor: ShopCursor = $hud/shop/cursor
 @onready var priceLabel: Label = $hud/shop/priceLabel
 @onready var shopGoldLabel: Label = $hud/shop/priceGoldLabel
 @onready var nameLabel: Label = $hud/shop/nameLabel
@@ -138,6 +139,15 @@ func interact() -> void:
 			pass    # 空地 / 未解锁：什么都不做
 
 
+## 回主菜单（原版村庄的左软键 / OPTIONS）
+func goTitle() -> void:
+	if leaving:
+		return
+	leaving = true
+	Game.skipBootIntro = true
+	get_tree().change_scene_to_file(TITLE_SCENE)
+
+
 # ---- 表现
 
 func refreshText() -> void:
@@ -210,10 +220,7 @@ func refreshShop() -> void:
 	shopGoldLabel.text = str(Game.gold)
 	nameLabel.text = tr("ITEM_%d" % itemData.id)
 
-	shelfCursor.offset_left = 70.0 + SHOP_SLOT_STEP * shelf
-	shelfCursor.offset_right = shelfCursor.offset_left + 30.0
-	menuCursor.offset_top = 94.0 + 30.0 * menuIndex
-	menuCursor.offset_bottom = menuCursor.offset_top + 20.0
+	shopCursor.setSelection(shelf, menuIndex)
 
 
 ## 商店里的提示放在商品名那一行，不用盖住货架
@@ -310,6 +317,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if shopOpen:
 		handleShopInput(event)
+		return
+
+	# 原版村庄按左软键（OPTIONS）回主菜单，见 GameScreen.java:2419-2423
+	if event.is_action("pause"):
+		goTitle()
 		return
 
 	if event.is_action("ui_left"):

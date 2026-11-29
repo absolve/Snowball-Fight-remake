@@ -12,9 +12,7 @@ script = ExtResource("1_player")
 sprite_frames = ExtResource("2_frames")
 animation = &"idle"
 autoplay = "idle"
-centered = false
 
 [node name="statusIcon" type="AnimatedSprite2D" parent="."]
 visible = false
 sprite_frames = ExtResource("3_status")
-centered = false

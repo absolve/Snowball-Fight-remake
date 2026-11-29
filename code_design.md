@@ -481,7 +481,7 @@ add_child(hero)
 |---|---|
 | `Db` | 数值表加载 + 查询 + 启动自校验 |
 | `Game` | 进度与存档：金币 / 关卡 / 魔力 / 通关 / 背包 |
-| `Settings` | 语言与音效开关（`user://settings.cfg`） |
+| `Settings` | 语言与音效开关（路径见 §6.8） |
 | `Audio` | 事件音效（单播放器，同原版） |
 
 - 用 **PascalCase** 命名，跨场景直接访问。
@@ -542,6 +542,30 @@ if event.physical_keycode == KEY_R:
 - 加 key 后必须跑一次 `python doc/tools/check_i18n.py`（漏 key 不报错，只会在界面上显示原文 key）。
 
 ---
+
+### 6.8 存档路径（本项目约定）
+
+存档位置**不能写死 `user://`**，统一走 [GamePaths]（`script/util/game_paths.gd`）：
+
+| 运行方式 | 位置 |
+|---|---|
+| 导出的 exe（Windows / Linux） | **exe 所在目录**（绿色版：拷走整个文件夹就带走存档） |
+| macOS 导出 | `user://`（写进 `.app` 包内会破坏签名） |
+| 编辑器里跑 / 命令行跑工程 | `user://` |
+| Web | `user://`（浏览器虚拟文件系统） |
+
+```gdscript
+# 好
+config.save(GamePaths.file(GamePaths.SAVE_FILE))
+
+# 坏：写死 user://，导出后用户找不到存档
+config.save("user://save.cfg")
+```
+
+- 判定依据是 `OS.has_feature("template")`——只有**导出后的构建**为 true。
+- exe 目录会先探测可写性（装在 `Program Files` 时会失败），不可写就自动退回 `user://`，
+  不会静默丢档。
+- 新增存档文件时在 `GamePaths` 里加一个常量，不要在各处拼字符串。
 
 ## 7. Godot 最佳实践
 

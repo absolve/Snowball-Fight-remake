@@ -11,28 +11,26 @@ script = ExtResource("1_enemy")
 sprite_frames = ExtResource("2_frames")
 animation = &"idle"
 autoplay = "idle"
-centered = false
 
 [node name="statusIcon" type="AnimatedSprite2D" parent="."]
 visible = false
 position = Vector2(0, -8)
 sprite_frames = ExtResource("3_status")
-centered = false
 
 [node name="barBg" type="ColorRect" parent="."]
 visible = false
-offset_left = 28.0
+offset_left = 14.0
 offset_top = 0.0
-offset_right = 34.0
+offset_right = 20.0
 offset_bottom = 30.0
 mouse_filter = 2
 color = Color(1, 0, 0, 1)
 
 [node name="barFill" type="ColorRect" parent="."]
 visible = false
-offset_left = 28.0
+offset_left = 14.0
 offset_top = 0.0
-offset_right = 34.0
+offset_right = 20.0
 offset_bottom = 30.0
 mouse_filter = 2
 color = Color(0.576471, 0.603922, 0.603922, 1)

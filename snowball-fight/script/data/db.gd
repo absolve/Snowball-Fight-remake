@@ -45,6 +45,19 @@ const ITEM_TABLE: Array[ItemData] = [
 	preload("res://data/items/item_8.tres"),
 ]
 
+## 道具图标，**下标就是道具 id**（0 = 普通雪球）。战斗 HUD 和说明页共用。
+const ITEM_ICONS: Array[Texture2D] = [
+	preload("res://assets/sprites/item0.png"),
+	preload("res://assets/sprites/item1.png"),
+	preload("res://assets/sprites/item2.png"),
+	preload("res://assets/sprites/item3.png"),
+	preload("res://assets/sprites/item4.png"),
+	preload("res://assets/sprites/item5.png"),
+	preload("res://assets/sprites/item6.png"),
+	preload("res://assets/sprites/item7.png"),
+	preload("res://assets/sprites/item8.png"),
+]
+
 var balance: BalanceData = BALANCE
 var schools: Dictionary = {}
 var stages: Dictionary = {}
@@ -85,6 +98,13 @@ func stage(id: int) -> StageData:
 
 func item(id: int) -> ItemData:
 	return items.get(id)
+
+
+## 道具图标；id 越界时回退到普通雪球
+func itemIcon(id: int) -> Texture2D:
+	if id < 0 or id >= ITEM_ICONS.size():
+		return ITEM_ICONS[0]
+	return ITEM_ICONS[id]
 
 
 ## 某个商店在售的道具（按 id 升序）。shop = "item" 或 "drug"

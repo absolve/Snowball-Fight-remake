@@ -21,6 +21,12 @@ enum MoveState {
 	Cooldown,   ## 动作后的冷却
 }
 
+## 两种小怪外观，每场战斗随机挑一种（原版 `GameScreen.java:424-436` 的 get_random(2)）
+const ENEMY_FRAMES: Array[SpriteFrames] = [
+	preload("res://assets/frames/enemy_frames.tres"),
+	preload("res://assets/frames/enemy2_frames.tres"),
+]
+
 const BOSS_FRAMES: Array[SpriteFrames] = [
 	preload("res://assets/frames/boss1_frames.tres"),
 	preload("res://assets/frames/boss2_frames.tres"),
@@ -40,6 +46,8 @@ const ENEMY_STEP_TICKS: int = 3
 const BOSS_STEP_TICKS: int = 2
 ## 出手后摆 3 tick 投掷姿势（原版 e_idx = 3 + dis_count 1→4）
 const THROW_TICKS: int = 3
+## 死后的"倒地帧"保留多久才真正消失（原版 dis_count 从 -1 数到 -10，`GameScreen.java:1386-1399`）
+const DEATH_TICKS: int = 10
 
 var col: int = 0
 var row: int = 0
@@ -57,6 +65,8 @@ var statusTicks: int = 0
 
 var barTime: float = 0.0
 var throwTicks: int = 0
+## > 0 表示已经死了但尸体还在（打完这一场要等它消失）
+var deathTicks: int = 0
 var moveState: MoveState = MoveState.Idle
 var stateTicks: int = 0
 var moveDir: int = 0
@@ -67,7 +77,21 @@ var moveDir: int = 0
 @onready var barFill: ColorRect = $barFill
 
 
+func _ready() -> void:
+	# 换帧/换动作时重算锚点：各帧高度不同（32 / 24 / 30），否则倒地帧会往下坠
+	sprite.frame_changed.connect(updateAnchor)
+	sprite.animation_changed.connect(updateAnchor)
+
+
 # ---- 生成
+
+## 换小怪外观（0/1）；Boss 不受影响
+func useSkin(skin: int) -> void:
+	if isBoss:
+		return
+	sprite.sprite_frames = ENEMY_FRAMES[clampi(skin, 0, ENEMY_FRAMES.size() - 1)]
+	updateAnchor()
+
 
 func setup(startCol: int, startRow: int, startHp: int, startFireTick: int) -> void:
 	isBoss = false
@@ -94,11 +118,62 @@ func place(startCol: int, startRow: int, startHp: int) -> void:
 
 
 ## Boss 的绘制 y 是 row*10（没有 +enemyRowOffset），原版 :1079
-func reposition() -> void:
+## 当前帧的高度（换帧/换动作时用来重算 y）
+func frameHeight() -> float:
+	if sprite.sprite_frames == null:
+		return 32.0
+	var texture: Texture2D = sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame)
+	if texture == null:
+		return 32.0
+	return float(texture.get_height())
+
+
+## 原版敌人也是 HCENTER|TOP：x 按列居中，y 把"顶点"钉在行首。
+## 各帧高度不同（32 / 24 / 30），换帧时必须重算 y，否则倒地帧会往下坠。
+func barTopY() -> float:
+	# 原版血条顶边 (e_y*5 + 5)*2 和精灵顶边 (e_y*5 + 5)*2 是**同一个 y**，即"精灵顶"
+	return -frameHeight() * 0.5
+
+
+## 血条几何（`GameScreen.java:825/832`）：小怪 x=列中心+16、Boss +24，宽 6 高 30
+func updateBarRect() -> void:
+	var barX: float = 24.0 if isBoss else 16.0
+	var top: float = barTopY()
+	barBg.offset_left = barX
+	barBg.offset_right = barX + 6.0
+	barBg.offset_top = top
+	barBg.offset_bottom = top + BAR_HEIGHT
+	barFill.offset_left = barX
+	barFill.offset_right = barX + 6.0
+	barFill.offset_top = top
+	refreshBarFill()
+
+
+## 原版是"红底 + 深灰从上往下盖"，盖掉的部分 = 已损失的血
+func refreshBarFill() -> void:
+	var ratio: float = float(maxi(hp, 0)) / float(maxi(maxHp, 1))
+	barFill.offset_bottom = barTopY() + BAR_HEIGHT * (1.0 - ratio)
+
+
+func updateAnchor() -> void:
 	var data: BalanceData = Db.balance
 	var offsetY: int = 0 if isBoss else data.enemyRowOffset
-	position = Vector2(col * data.columnWidth, row * data.columnWidth + offsetY)
-	statusIcon.position = Vector2(0, -8)
+	position = Vector2(float(col) * data.columnWidth,
+		row * data.columnWidth + offsetY + frameHeight() * 0.5)
+	updateBarRect()
+	# 原版状态图标 HCENTER|TOP，贴顶在 `(e_y * 5 + 1) * 2` = 精灵顶端；
+	# 精灵居中后要换算成中心：-图形高/2 + 图标高/2
+	var iconHeight: float = 16.0
+	var iconTexture: Texture2D = statusIcon.sprite_frames.get_frame_texture(
+		statusIcon.animation, 0) if statusIcon.sprite_frames != null else null
+	if iconTexture != null:
+		iconHeight = float(iconTexture.get_height())
+	# 原版状态图标贴顶在 (e_y*5 + 1)*2 = 精灵顶 - 8
+	statusIcon.position = Vector2(0, -frameHeight() * 0.5 - 8.0 + iconHeight * 0.5)
+
+
+func reposition() -> void:
+	updateAnchor()
 
 
 # ---- 状态
@@ -214,6 +289,7 @@ func takeDamage(amount: int) -> void:
 		alive = false
 		status = ""
 		statusTicks = 0
+		deathTicks = DEATH_TICKS
 		refresh()
 		refreshStatusIcon()
 		setBarVisible(false)
@@ -228,8 +304,7 @@ func takeDamage(amount: int) -> void:
 
 func refresh() -> void:
 	playAnimation(&"idle" if alive else &"dead")
-	var ratio: float = float(maxi(hp, 0)) / float(maxHp)
-	barFill.offset_bottom = BAR_HEIGHT * (1.0 - ratio)
+	refreshBarFill()
 
 
 func playAnimation(animName: StringName) -> void:
@@ -240,6 +315,21 @@ func playAnimation(animName: StringName) -> void:
 func setBarVisible(visibleNow: bool) -> void:
 	barBg.visible = visibleNow
 	barFill.visible = visibleNow and float(maxi(hp, 0)) / float(maxHp) < 1.0
+
+
+## 死亡倒地帧的倒计时；返回 true 表示这一 tick 刚消失
+func tickDeath() -> bool:
+	if deathTicks <= 0:
+		return false
+	deathTicks -= 1
+	if deathTicks == 0:
+		visible = false
+		return true
+	return false
+
+
+func isVanishing() -> bool:
+	return deathTicks > 0
 
 
 func playThrow() -> void:

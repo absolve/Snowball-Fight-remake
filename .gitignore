@@ -33,6 +33,7 @@ mono_crash.*.json
 snowball-fight/_*.gd
 snowball-fight/_*.tscn
 
+
 # ---------- 本地存档 ----------
 # 存档其实写在系统用户目录（user://）里，正常不会跑到仓库中；
 # 这一条是防止手动拷进来后被误提交。
@@ -60,3 +61,20 @@ __pycache__/
 # ----------------------------------------------------------------------------
 # snowball-fight/assets/sprites/
 # snowball-fight/assets/audio/
+
+# ============================================================================
+# 开发过程产物（不随仓库发布）
+#
+# doc/images 里除了两张示意图和 README 首页的三张，其余都是开发过程中
+# 对照原版逐帧截的图，对外没有价值；本地留着方便自己查，仓库里不发布。
+# 所以正文里指向这些图的链接在本机可见、在 GitHub 上会失效。
+# ----------------------------------------------------------------------------
+doc/images/*
+!doc/images/grid-model.png
+!doc/images/village-map.png
+!doc/images/m2-title.png
+!doc/images/m2-village.png
+!doc/images/m3-victory.png
+
+# doc/tools：风格检查 / i18n 检查 / 反编译探针，都只在本地开发时用
+doc/tools/

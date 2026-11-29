@@ -1,42 +1,23 @@
 extends Node2D
 ## 战斗场景主控。
 ##
-## 逻辑按**原版 tick（10 Hz）**推进：所有 AI 时序、状态时长、开火节拍都直接照抄
-## doc/02 §7 的 tick 数，不做二次换算。
+## 逻辑按**原版 tick** 推进（基准 10 Hz，档位由 [Settings] 的 Speed 决定）：
+## 所有 AI 时序、状态时长、开火节拍都直接照抄 doc/02 §7 的 tick 数。
 ##
-## 分工：玩家状态与动画在 [Player]（`scene/player/player.tscn`），
-## 单个敌人/Boss 在 [Enemy]（`scene/battle/enemy.tscn`），
-## 本类只做编排：关卡、刷怪、雪球结算、道具、特殊攻击、HUD、胜负。
+## 分工：玩家状态与动画在 [Player]，单个敌人/Boss 在 [Enemy]，
+## 结束过场在 [BattleCutscene]。本类只做编排：关卡、刷怪、雪球结算、
+## 道具、特殊攻击、暂停菜单、HUD、胜负。
 ##
-## 数值来自 Db（data/），文字走 tr()（i18n/strings.csv）。
+## 数值来自 Db，文字走 tr()。
 ##
-## 操作：A/D 移动 · 长按空格蓄力、松开投掷 · ↓ 特殊攻击 · 3 道具 · R 重开 · F2 语言
+## 操作：A/D 移动 · 空格蓄力（按两次第一下蓄力、第二下投出）· ↓ 特殊攻击 ·
+##       3 道具 · Esc 暂停 · R 重开 · F2 语言
 
-const TICK: float = 0.1               ## 1 tick = 原版 1 tick（doc/02 §7）
-const RESULT_SECONDS: float = 2.8
-## V 手势相对玩家左上角的偏移。
-## 原版是 drawImage(imgV, (h_x*5+8)*2, 174, 17)：17 = HCENTER|TOP，
-## 也就是手中心比英雄中心右移 16px、上边缘在 y=174（英雄顶在 166）。
-## 换算成"相对英雄左上角"就是 (+34, +22) —— 落在右手那只手套旁边，不是头顶。
+## V 手势相对玩家左上角的偏移（原版 `(h_x*5+8)*2, 174`）
 const HAND_OFFSET_X: float = 34.0
 const HAND_OFFSET_Y: float = 22.0
 
-## item0..8：0 普通雪球、1..4 攻击道具、5..8 防御道具
-const ITEM_TEXTURES: Array[Texture2D] = [
-	preload("res://assets/sprites/item0.png"),
-	preload("res://assets/sprites/item1.png"),
-	preload("res://assets/sprites/item2.png"),
-	preload("res://assets/sprites/item3.png"),
-	preload("res://assets/sprites/item4.png"),
-	preload("res://assets/sprites/item5.png"),
-	preload("res://assets/sprites/item6.png"),
-	preload("res://assets/sprites/item7.png"),
-	preload("res://assets/sprites/item8.png"),
-]
-
-## 结算与特效素材（原版 victory/lose + bbang/pok/effect/h_bbang）
-const VICTORY_TEX: Texture2D = preload("res://assets/sprites/victory.png")
-const LOSE_TEX: Texture2D = preload("res://assets/sprites/lose.png")
+const SHADOW: Texture2D = preload("res://assets/sprites/shadow0.png")
 const FX_HIT: Texture2D = preload("res://assets/sprites/bbang1.png")
 const FX_MISS: Texture2D = preload("res://assets/sprites/pok.png")
 const FX_EXPLODE: Texture2D = preload("res://assets/sprites/effect1.png")
@@ -44,6 +25,7 @@ const FX_HURT: Texture2D = preload("res://assets/sprites/h_bbang.png")
 
 const ENEMY_SCENE: PackedScene = preload("res://scene/battle/enemy.tscn")
 const VILLAGE_SCENE: String = "res://scene/village/village.tscn"
+const TITLE_SCENE: String = "res://scene/boot/title.tscn"
 
 @export var defaultStageId: int = 13
 
@@ -57,6 +39,8 @@ var stageData: StageData = null
 var schoolData: SchoolData = null
 var stageId: int = 0
 var phase: Phase = Phase.Play
+## 一个逻辑 tick 的秒数（由 Speed 档位决定）
+var tickSeconds: float = Settings.BASE_TICK
 
 # ---- 背包（5 格，{} = 空；与 Game 共享同一个 Array）
 var bag: Array = []
@@ -64,13 +48,21 @@ var bag: Array = []
 var itemMode: int = 0
 
 # ---- 时钟与实体
-## 原版 e_time
 var tickCount: int = 0
 var cycle: int = 21
 var enemies: Array[Enemy] = []
 var boss: Enemy = null
 var shots: Array[Dictionary] = []
 var enemyShots: Array[Dictionary] = []
+
+# ---- 界面状态
+var pauseMode: bool = false
+## 1..5 = Resume / MainMenu / Sound / Instructions / Quit
+var pauseIndex: int = 1
+var helpVisible: bool = false
+## 领奖画面（原版 screen 300）：Good Job / Acquired / Gold / press any key
+var rewardVisible: bool = false
+var rewardTimer: float = 0.0
 
 # ---- 内部状态
 var tickAcc: float = 0.0
@@ -79,33 +71,50 @@ var msgTime: float = 0.0
 var msgSticky: bool = false
 var gold: int = 0
 var exiting: bool = false
-var exitTimer: float = 0.0
+var won: bool = false
+## 这一场用哪种小怪外观（原版每场随机 0/1）
+var enemySkin: int = 0
 var sceneChanged: bool = false
 
+@onready var hud: CanvasLayer = $hud
 @onready var player: Player = $field/player
 @onready var enemiesRoot: Node2D = $field/enemies
 @onready var projectiles: Node2D = $field/projectiles
-@onready var hintLabel: Label = $hud/hintLabel
+@onready var cutscene: BattleCutscene = $cutscene
+@onready var stageIntro: StageIntro = $stageIntro
 @onready var heroHpFill: ColorRect = $hud/heroHpFill
 @onready var manaBar: ColorRect = $hud/manaBar
+@onready var manaTiers: Array[ColorRect] = [$hud/manaTier0, $hud/manaTier1, $hud/manaTier2]
 @onready var weaponIcon: Sprite2D = $hud/weaponIcon
-@onready var slotCursor: ColorRect = $hud/slotCursor
-@onready var chargeGauge: Sprite2D = $hud/chargeGauge
+@onready var slotFrames: SlotFrames = $hud/slotFrames
+@onready var chargeBar: ChargeBar = $hud/chargeBar
 @onready var messageBg: ColorRect = $hud/messageBg
 @onready var messageLabel: Label = $hud/messageLabel
 @onready var flashOverlay: ColorRect = $hud/flash
-@onready var resultRoot: Node2D = $hud/result
-@onready var resultArt: Sprite2D = $hud/result/art
-@onready var resultGold: Label = $hud/result/goldLabel
-@onready var resultHint: Label = $hud/result/resultHint
-@onready var victoryHand: Sprite2D = $hud/result/victoryHand
+@onready var pauseRoot: Node2D = $hud/pause
+@onready var pauseRows: Array[Label] = [
+	$hud/pause/row1, $hud/pause/row2, $hud/pause/row3, $hud/pause/row4, $hud/pause/row5,
+]
+@onready var pauseCursor: Sprite2D = $hud/pause/cursor
+@onready var soundOnLabel: Label = $hud/pause/soundOn
+@onready var soundOffLabel: Label = $hud/pause/soundOff
+@onready var helpRoot: Node2D = $hud/help
+@onready var helpTitle: Label = $hud/help/titleLabel
+@onready var helpBody: Label = $hud/help/bodyLabel
+@onready var helpHint: Label = $hud/help/hintLabel
+@onready var rewardRoot: Node2D = $hud/reward
+@onready var rewardTitle: Label = $hud/reward/titleLabel
+@onready var rewardAcquired: Label = $hud/reward/acquiredLabel
+@onready var rewardGoldName: Label = $hud/reward/goldNameLabel
+@onready var rewardGoldValue: Label = $hud/reward/goldValueLabel
+@onready var rewardHint: Label = $hud/reward/hintLabel
+@onready var rewardClick: Control = $hud/reward/clickArea
 @onready var itemIcons: Array[Sprite2D] = [
 	$hud/itemIcon0, $hud/itemIcon1, $hud/itemIcon2, $hud/itemIcon3, $hud/itemIcon4,
 ]
 @onready var slotHits: Array[Control] = [
 	$hud/slotHit0, $hud/slotHit1, $hud/slotHit2, $hud/slotHit3, $hud/slotHit4,
 ]
-@onready var resultDim: ColorRect = $hud/result/dim
 
 
 func _ready() -> void:
@@ -122,17 +131,25 @@ func _ready() -> void:
 		stageData = Db.stage(stageId)
 	schoolData = Db.school(stageData.school)
 
+	tickSeconds = Settings.tickSeconds()
+	player.tickSeconds = tickSeconds
 	# 魔力与背包跨战斗保留，状态放在 Game 里（原版也是这个行为）
 	player.mana = Game.mana
 	bag = Game.bag
 	player.threw.connect(onPlayerThrew)
 	player.died.connect(onPlayerDied)
-	# 鼠标点选：点背包格子直接使用，点结算遮罩回村庄
+	cutscene.finished.connect(onCutsceneFinished)
+	cutscene.bannerShown.connect(onBannerShown)
+
 	for index in slotHits.size():
 		slotHits[index].gui_input.connect(onSlotClicked.bind(index))
-	resultDim.gui_input.connect(onResultClicked)
+	rewardClick.gui_input.connect(onRewardClicked)
 
+	enemySkin = randi() % 2
 	spawnEnemies()
+	# 原版开局先拼一屏「STAGE N」（state == 2），这期间不能操作
+	stageIntro.play(stageData.index)
+	player.active = false
 	refreshText()
 	refreshHud()
 
@@ -140,6 +157,12 @@ func _ready() -> void:
 # ---- 战斗流程
 
 func tick() -> void:
+	# 开局拼字动画期间战斗逻辑不推进（原版 state == 2 时游戏循环直接 continue）
+	if not stageIntro.isDone():
+		if stageIntro.advance():
+			player.active = itemMode == 0
+		return
+
 	tickCount += 1
 	tickEnemies()
 	tickBoss()
@@ -163,16 +186,16 @@ func spawnEnemies() -> void:
 		boss.queue_free()
 	boss = null
 
-	# 开火周期：2 怪 18 tick、3/4 怪 21 tick（doc/02 §5）。
-	# data 里存的是秒，这里换算成 tick——两者混用会让敌人永远开不了火。
+	# 开火周期：2 怪 18 tick、3/4 怪 21 tick（doc/02 §5）
 	var cycleSeconds: float = data.fireCycleSmall if stageData.enemyCount == 2 \
 		else data.fireCycleLarge
-	cycle = int(round(cycleSeconds / TICK))
+	cycle = int(round(cycleSeconds / tickSeconds))
 
 	var fireTicks: Array[int] = [8, 17, 20, 4]
 	for index in stageData.enemyCount:
 		var enemy: Enemy = ENEMY_SCENE.instantiate()
 		enemiesRoot.add_child(enemy)
+		enemy.useSkin(enemySkin)
 		match index:
 			0:
 				enemy.setup(3 + randi() % 3, 1 + randi() % 3, schoolData.enemyHp, fireTicks[0])
@@ -193,9 +216,12 @@ func spawnEnemies() -> void:
 
 
 func tickEnemies() -> void:
+	var corpseGone: bool = false
 	for index in enemies.size():
 		var enemy: Enemy = enemies[index]
 		if not enemy.alive:
+			if enemy.tickDeath():
+				corpseGone = true
 			continue
 		enemy.tickStatus()
 		if enemy.wantsDecision():
@@ -205,9 +231,11 @@ func tickEnemies() -> void:
 			if tickCount == enemy.fireTick and randi() % 3 != 1:
 				fireEnemyShot(enemy)
 		enemy.tickIdle()
+	if corpseGone:
+		checkBattleEnd()
 
 
-## 原版 e_move_ai 的决策表（doc/03 §3.2），改写成语义化的命令
+## 原版 e_move_ai 的决策表（doc/03 §3.2）
 func decideEnemyMove(enemy: Enemy, index: int) -> void:
 	var data: BalanceData = Db.balance
 	var roll: int = randi() % 4
@@ -233,7 +261,6 @@ func decideEnemyMove(enemy: Enemy, index: int) -> void:
 			enemy.commandMoveV(-1)
 		elif roll == 0:
 			enemy.commandMoveH(-1)
-		# roll == 3：原版这里什么都不做，下个 tick 重新决策
 	else:
 		match randi() % 8:
 			0, 1:
@@ -253,7 +280,11 @@ func colOf(index: int) -> int:
 
 
 func tickBoss() -> void:
-	if boss == null or not boss.alive:
+	if boss == null:
+		return
+	if not boss.alive:
+		if boss.tickDeath():
+			checkBattleEnd()
 		return
 	boss.tickStatus()
 	if boss.wantsDecision():
@@ -285,7 +316,6 @@ func fireEnemyShot(shooter: Enemy) -> void:
 	var drift: int = Combat.aimDrift(player.col - shooter.col, shooter.accurate)
 	var weaponId: int = 0
 	if shooter.isBoss:
-		# Boss 1/2 一半概率带武器；Boss 3/4 必带（doc/03 §7）
 		if shooter.bossId >= 3:
 			weaponId = 1 + randi() % 3
 		elif randi() % 2 == 0:
@@ -294,11 +324,12 @@ func fireEnemyShot(shooter: Enemy) -> void:
 		weaponId = 1 + randi() % 3
 
 	var sprite: Sprite2D = Sprite2D.new()
-	sprite.texture = ITEM_TEXTURES[weaponId]
+	sprite.texture = Db.itemIcon(weaponId)
 	sprite.centered = false
 	projectiles.add_child(sprite)
 	enemyShots.append({
 		"sprite": sprite,
+		"shadow": makeShadow(),
 		"x": shooter.col * 5.0,      # 设计坐标：1 列 = 5（与原版一致）
 		"row": float(shooter.row),
 		"drift": drift,
@@ -311,6 +342,9 @@ func fireEnemyShot(shooter: Enemy) -> void:
 
 func tickEnemyShots() -> void:
 	for index in range(enemyShots.size() - 1, -1, -1):
+		# checkPlayerHit 可能打死玩家 → 结算流程会把 enemyShots 整个清空
+		if index >= enemyShots.size():
+			continue
 		var shot: Dictionary = enemyShots[index]
 		shot.row = float(shot.row) + 1.0
 		shot.x = float(shot.x) + int(shot.drift)
@@ -322,15 +356,22 @@ func tickEnemyShots() -> void:
 		else:
 			shot.gap = maxi(0, int(shot.gap) - 1)
 		var ball: Sprite2D = shot.sprite
-		ball.position = Vector2(float(shot.x) * 2.0,
+		var ballPos: Vector2 = Vector2(float(shot.x) * 2.0,
 			(float(shot.row) * 6.0 + 13.0 - float(shot.gap)) * 2.0)
+		ball.position = ballPos
+		var shadow: Sprite2D = shot.get("shadow")
+		if shadow != null:
+			shadow.position = Vector2(ballPos.x, ballPos.y + 11.0)
 
 		var resolved: bool = false
 		if float(shot.row) == 13.0:
 			resolved = checkPlayerHit(shot)
 		if resolved or float(shot.row) >= 16.0:
-			ball.queue_free()
-			enemyShots.remove_at(index)
+			if is_instance_valid(ball):
+				ball.queue_free()
+			freeShadow(shot)
+			if index < enemyShots.size():
+				enemyShots.remove_at(index)
 
 
 ## 返回 true 表示雪球已判定命中、应当移除
@@ -339,23 +380,29 @@ func checkPlayerHit(shot: Dictionary) -> bool:
 		return false
 	if not Combat.hitsHero(float(shot.x), player.col, int(shot.drift)):
 		return false
+	# 原版 god_mode：无敌时雪球直接穿过，不掉血也不上状态（GameScreen.java:1864）
+	if Settings.invincible:
+		return true
 	var info: Dictionary = Combat.enemyHit(int(shot.weapon), schoolData.enemyDamage)
 	player.takeHit(int(info.damage), str(info.status))
 	spawnFx(FX_HURT, Vector2(player.col * Db.balance.columnWidth, 156), 0.3)
 	Audio.play(Audio.Sfx.Hurt)
+	if Settings.vibrationOn and OS.has_feature("mobile"):
+		Input.vibrate_handheld(80)
 	return true
 
 
 # ---- 英雄雪球
 
-## 玩家投掷（来自 Player.threw 信号）
 func onPlayerThrew(real: int, weaponId: int) -> void:
 	var sprite: Sprite2D = Sprite2D.new()
-	sprite.texture = ITEM_TEXTURES[weaponId]
+	sprite.texture = Db.itemIcon(weaponId)
 	sprite.centered = false
 	projectiles.add_child(sprite)
+	var shadow: Sprite2D = makeShadow()
 	var shot: Dictionary = {
 		"sprite": sprite,
+		"shadow": shadow,
 		"col": player.col,
 		"row": 12.0,
 		"lastRow": float(9 - real),
@@ -369,20 +416,39 @@ func onPlayerThrew(real: int, weaponId: int) -> void:
 
 func tickShots() -> void:
 	for index in range(shots.size() - 1, -1, -1):
+		# resolveShot 可能打死最后一个敌人 → 结算流程会把 shots 整个清空
+		if index >= shots.size():
+			continue
 		var shot: Dictionary = shots[index]
 		shot.row = maxf(float(shot.row) - 1.0, float(shot.lastRow))
 		placeBall(shot)
 		if float(shot.row) <= float(shot.lastRow):
 			resolveShot(shot)
 			var ball: Sprite2D = shot.sprite
-			ball.queue_free()
-			shots.remove_at(index)
+			if is_instance_valid(ball):
+				ball.queue_free()
+			freeShadow(shot)
+			if index < shots.size():
+				shots.remove_at(index)
+
+
+## 雪球底下的影子（原版 `imgShadow` = shadow0.png 14×8，画在球的下方）
+func makeShadow() -> Sprite2D:
+	var shadow: Sprite2D = Sprite2D.new()
+	shadow.texture = SHADOW
+	shadow.centered = false
+	projectiles.add_child(shadow)
+	return shadow
 
 
 func placeBall(shot: Dictionary) -> void:
 	var ball: Sprite2D = shot.sprite
-	ball.position = Vector2(int(shot.col) * Db.balance.columnWidth,
-		float(shot.row) * 14.0 + 8.0)
+	var posX: float = int(shot.col) * Db.balance.columnWidth
+	var posY: float = float(shot.row) * 14.0 + 8.0
+	ball.position = Vector2(posX, posY)
+	var shadow: Sprite2D = shot.get("shadow")
+	if shadow != null:
+		shadow.position = Vector2(posX, posY + 9.0)
 
 
 func resolveShot(shot: Dictionary) -> void:
@@ -417,7 +483,6 @@ func resolveShot(shot: Dictionary) -> void:
 			Audio.play(Audio.Sfx.Hit)
 			return
 
-	# 未命中（附魔由玩家在投出时已消耗）
 	spawnFx(FX_MISS, Vector2(shotCol * data.columnWidth, float(shot.row) * 14.0 + 8.0), 0.3)
 
 
@@ -487,7 +552,6 @@ func useSpecial() -> void:
 		if not enemy.alive:
 			continue
 		enemy.takeDamage(damage)
-		# 档 2 = 冻结 65 tick，档 3 = 懵 80 tick（doc/01 §7.2）
 		if tier == 2:
 			enemy.applyStatus("frozen", 65)
 		elif tier == 3:
@@ -512,6 +576,93 @@ func flashScreen() -> void:
 	tween.tween_property(flashOverlay, "modulate:a", 0.0, 0.35)
 
 
+# ---- 暂停菜单（原版 screen 100）
+
+func openPause() -> void:
+	if pauseMode or helpVisible or exiting:
+		return
+	pauseMode = true
+	pauseIndex = 1
+	pauseRoot.visible = true
+	player.active = false
+	refreshPause()
+
+
+func closePause() -> void:
+	pauseMode = false
+	pauseRoot.visible = false
+	player.active = itemMode == 0 and phase == Phase.Play
+
+
+func refreshPause() -> void:
+	var names: Array[String] = [
+		tr("PAUSE_RESUME"), tr("PAUSE_MAIN_MENU"), tr("PAUSE_SOUND"),
+		tr("PAUSE_INSTRUCTIONS"), tr("PAUSE_QUIT"),
+	]
+	for index in pauseRows.size():
+		pauseRows[index].text = "%d.%s" % [index + 1, names[index]]
+	pauseCursor.position = Vector2(2.0, float(pauseIndex * 14 + 18) * 2.0)
+	# 原版：开启的那半是蓝色，关掉的那半是灰色（GameScreen.java:996-1006）
+	var active: Color = Color.BLUE
+	var dim: Color = Color(0.5, 0.5, 0.5)
+	soundOnLabel.modulate = active if Settings.soundOn else dim
+	soundOffLabel.modulate = dim if Settings.soundOn else active
+	soundOnLabel.text = "On/"
+	soundOffLabel.text = "off" if Settings.soundOn else "OFF"
+
+
+func pauseInput() -> void:
+	if Input.is_action_just_pressed("ui_up"):
+		pauseIndex = 5 if pauseIndex == 1 else pauseIndex - 1
+		refreshPause()
+	elif Input.is_action_just_pressed("ui_down"):
+		pauseIndex = 1 if pauseIndex == 5 else pauseIndex + 1
+		refreshPause()
+	elif pauseIndex == 3 and Input.is_action_just_pressed("move_left"):
+		Settings.setSound(true)
+		refreshPause()
+	elif pauseIndex == 3 and Input.is_action_just_pressed("move_right"):
+		Settings.setSound(false)
+		refreshPause()
+	elif Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("throw"):
+		confirmPause()
+	elif Input.is_action_just_pressed("ui_cancel") or Input.is_action_just_pressed("back"):
+		closePause()
+
+
+func confirmPause() -> void:
+	match pauseIndex:
+		1:
+			closePause()
+		2:
+			Game.skipBootIntro = true
+			goScene(TITLE_SCENE)
+		3:
+			Settings.setSound(not Settings.soundOn)
+			refreshPause()
+		4:
+			openHelp()
+		5:
+			get_tree().quit()
+
+
+func openHelp() -> void:
+	helpVisible = true
+	pauseRoot.visible = false
+	helpRoot.visible = true
+	helpBody.text = "%s  ←→\n%s  ↓\n%s  SPACE\n%s  3" % [
+		tr("INS_MOVE"), tr("INS_SPECIAL"), tr("INS_THROW"), tr("INS_ITEMS"),
+	]
+	helpTitle.text = tr("INS_CONTROLS")
+	helpHint.text = tr("INS_SKIP")
+
+
+func closeHelp() -> void:
+	helpVisible = false
+	helpRoot.visible = false
+	pauseRoot.visible = pauseMode
+
+
 # ---- 结束
 
 func onEnemyDied(_deadEnemy: Enemy) -> void:
@@ -523,79 +674,97 @@ func onPlayerDied() -> void:
 
 
 func checkBattleEnd() -> void:
-	if phase != Phase.Play:
+	if phase != Phase.Play or cutscene.isPlaying():
 		return
 	if player.hp <= 0:
 		phase = Phase.Defeat
 		scheduleExit(false)
 		return
+	# 原版要等尸体帧放完（e_t_num 归零）才算赢，所以这里连"正在消失"也算没打完
 	for enemy in enemies:
-		if enemy.alive:
+		if enemy.alive or enemy.isVanishing():
 			return
-	if boss != null and boss.alive:
+	if boss != null and (boss.alive or boss.isVanishing()):
 		return
 	phase = Phase.Clear
 	scheduleExit(true)
 
 
-## 结算金币、推进关卡、存档，然后回村庄
+## 结算金币、推进关卡、存档，然后播过场
 func scheduleExit(didWin: bool) -> void:
 	if exiting:
 		return
 	exiting = true
+	won = didWin
 	Game.mana = player.mana
-	var advances: bool = Game.pendingAdvances
-	gold = Game.finishBattle(didWin, stageId, advances)
+	gold = Game.finishBattle(didWin, stageId, Game.pendingAdvances)
 
-	# 战斗结束，空中还没落地的雪球要清掉，否则会停在结算画面上
+	# 空中还没落地的雪球要清掉，否则会停在地面上
 	clearProjectiles()
-
-	# 胜负演出：原版是胜利 51 帧 / 倒地 101 帧的动画，这里用同一套素材做定格
 	player.setResult(didWin)
-	resultRoot.visible = true
-	resultArt.texture = VICTORY_TEX if didWin else LOSE_TEX
-	resultGold.text = tr("MSG_GOLD_GAIN") % gold
-	if didWin and bool(Game.lastResult.get("cleared", false)):
-		resultHint.text = tr("MSG_ALL_CLEAR")
-	else:
-		resultHint.text = tr("HINT_TITLE")
-	if didWin:
-		showVictoryHand()
+	closeItemMenu()
+	pauseMode = false
+	pauseRoot.visible = false
+	helpVisible = false
+	helpRoot.visible = false
+	# 原版过场不重画 HUD，但画布不擦，底部那条 HUD 会**留在画面上**；
+	# 黑条/白框只覆盖上面 0..210 的战场，所以这里 HUD 保持可见。
+	# 英雄由过场自己画（原版 screen 200 就是白底上重画一遍），场景里的玩家藏起来。
+	player.visible = false
+	cutscene.play(didWin, player.col)
 	Audio.play(Audio.Sfx.Win if didWin else Audio.Sfx.Lose)
-	exitTimer = RESULT_SECONDS
+
+
+## 横幅出现的那一刻再补一次胜负音：
+## 原版在过场开始就播（0.wav 4.07 秒），第 42 帧 VICTORY 横幅亮起时早就播完了，
+## 所以结算的高潮是无声的。这里在横幅出现时重播，保证那一下有声音。
+func onBannerShown() -> void:
+	Audio.play(Audio.Sfx.Win if won else Audio.Sfx.Lose)
+
+
+## 过场播完 → 原版 screen 300 的领奖画面，按任意键才回村庄
+func onCutsceneFinished() -> void:
+	hud.visible = true
+	player.visible = true
+	rewardVisible = true
+	rewardTimer = 15.0
+	rewardRoot.visible = true
+	rewardTitle.text = tr("REWARD_GOOD_JOB") if won else tr("MSG_DEFEAT")
+	rewardAcquired.text = tr("REWARD_ACQUIRED")
+	rewardGoldName.text = tr("REWARD_GOLD_LABEL")
+	rewardGoldValue.text = str(gold)
+	rewardHint.text = tr("REWARD_PRESS")
+
+
+func freeShadow(shot: Dictionary) -> void:
+	var shadow: Sprite2D = shot.get("shadow")
+	if shadow != null and is_instance_valid(shadow):
+		shadow.queue_free()
 
 
 func clearProjectiles() -> void:
 	for shot in shots:
 		var ball: Sprite2D = shot.sprite
 		ball.queue_free()
+		freeShadow(shot)
 	shots.clear()
 	for shot in enemyShots:
 		var ball: Sprite2D = shot.sprite
 		ball.queue_free()
+		freeShadow(shot)
 	enemyShots.clear()
 
 
-## 胜利时在英雄右手上举一只比 V 的手（v.png）。
-## 位置取 hero-vic.png 里右手手套的中心：sprite 内 (30, 33)，
-## 即相对玩家左上角 +30 / +33 —— 不是头顶，原版也是画在手上的。
-func showVictoryHand() -> void:
-	victoryHand.visible = true
-	var handX: float = clampf(player.position.x + HAND_OFFSET_X, 12.0, 250.0)
-	victoryHand.position = Vector2(handX, player.position.y + HAND_OFFSET_Y)
-	victoryHand.scale = Vector2.ZERO
-	var tween: Tween = create_tween()
-	tween.tween_interval(0.25)
-	var grow: PropertyTweener = tween.tween_property(victoryHand, "scale", Vector2.ONE, 0.25)
-	grow.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-
-
-## 回村庄：等按键或计时结束
 func goVillage() -> void:
+	rewardVisible = false
+	goScene(VILLAGE_SCENE)
+
+
+func goScene(path: String) -> void:
 	if sceneChanged:
 		return
 	sceneChanged = true
-	get_tree().change_scene_to_file(VILLAGE_SCENE)
+	get_tree().change_scene_to_file(path)
 
 
 # ---- 表现
@@ -626,26 +795,26 @@ func refreshHud() -> void:
 
 	manaBar.offset_right = 126.0 + float(player.mana) * 2.0
 	manaBar.visible = player.mana > 0
+	# 三档魔力标记：达到门槛就变红（原版 draw_gauge，GameScreen.java:1435-1454）
+	var tier: int = Combat.specialTier(player.mana)
+	var unlit: Color = Color(0.294118, 0.698039, 0.85098)
+	for index in manaTiers.size():
+		manaTiers[index].color = Color.RED if index < tier else unlit
 
 	for index in itemIcons.size():
 		var icon: Sprite2D = itemIcons[index]
 		if index < bag.size() and not bag[index].is_empty():
-			icon.texture = ITEM_TEXTURES[int(bag[index].id)]
+			icon.texture = Db.itemIcon(int(bag[index].id))
 			icon.visible = true
 		else:
 			icon.visible = false
 
-	weaponIcon.texture = ITEM_TEXTURES[player.weapon]
-	slotCursor.visible = itemMode > 0
-	if itemMode > 0:
-		slotCursor.offset_left = 62.0 + float(itemMode - 1) * 24.0
-		slotCursor.offset_right = slotCursor.offset_left + 22.0
+	weaponIcon.texture = Db.itemIcon(player.weapon)
+	slotFrames.setMode(itemMode)
 
+	# 蓄力条：按档位累积雪球标记，空档时清空
 	var real: int = Combat.chargeToReal(player.charge)
-	var showGauge: bool = player.charging and real > 0
-	chargeGauge.visible = showGauge
-	if showGauge:
-		chargeGauge.position = Vector2((real * 5 + 16) * 2, 250)
+	chargeBar.setLevel(real if player.charging else 0)
 
 
 func showMessage(text: String, seconds: float = 1.6, sticky: bool = false) -> void:
@@ -658,12 +827,8 @@ func showMessage(text: String, seconds: float = 1.6, sticky: bool = false) -> vo
 
 func refreshText() -> void:
 	lastLocale = TranslationServer.get_locale()
-	var controls: String = tr("HINT_CONTROLS")
-	hintLabel.text = "%s · %s" % [tr("HINT_STAGE") % stageId, controls]
-	if phase == Phase.Clear:
-		showMessage("%s   %s" % [tr("MSG_CLEAR"), tr("MSG_GOLD_GAIN") % gold], 0.0, true)
-	elif phase == Phase.Defeat:
-		showMessage("%s   %s" % [tr("MSG_DEFEAT"), tr("MSG_GOLD_GAIN") % gold], 0.0, true)
+	if pauseMode:
+		refreshPause()
 
 
 func cycleStage(direction: int) -> void:
@@ -675,26 +840,33 @@ func cycleStage(direction: int) -> void:
 
 # ---- 鼠标点选
 
-## 点背包格子 = 直接用那一格（省掉 3 → 左右 → 空格三步）
+## 点背包格子 = 直接用那一格
+func onRewardClicked(event: InputEvent) -> void:
+	if rewardVisible and UiInput.isLeftClick(event):
+		goVillage()
+
+
 func onSlotClicked(event: InputEvent, index: int) -> void:
-	if phase != Phase.Play or not UiInput.isLeftClick(event):
+	if phase != Phase.Play or pauseMode or helpVisible or not UiInput.isLeftClick(event):
 		return
 	useItem(index)
 	if itemMode > 0:
 		closeItemMenu()
 
 
-func onResultClicked(event: InputEvent) -> void:
-	if not exiting or not UiInput.isLeftClick(event):
-		return
-	goVillage()
-
-
 func handleInput() -> void:
-	if phase != Phase.Play:
+	if pauseMode:
+		pauseInput()
+		return
+	if helpVisible:
+		if (Input.is_action_just_pressed("ui_accept")
+				or Input.is_action_just_pressed("ui_cancel")
+				or Input.is_action_just_pressed("back")):
+			closeHelp()
+		return
+	if phase != Phase.Play or cutscene.isPlaying() or not stageIntro.isDone():
 		return
 
-	# 道具菜单打开时：左右选格、投掷键使用、再按道具键关闭
 	if itemMode > 0:
 		if Input.is_action_just_pressed("move_left"):
 			itemMode = maxi(1, itemMode - 1)
@@ -718,17 +890,18 @@ func handleInput() -> void:
 
 func _physics_process(delta: float) -> void:
 	handleInput()
-	refreshHud()
+	if hud.visible:
+		refreshHud()
 
-	if exiting and not sceneChanged:
-		exitTimer -= delta
-		if exitTimer <= 0.0:
+	if rewardVisible and not sceneChanged:
+		rewardTimer -= delta
+		if rewardTimer <= 0.0:
 			goVillage()
 
 	tickAcc += delta
-	while tickAcc >= TICK:
-		tickAcc -= TICK
-		if phase == Phase.Play and itemMode == 0:
+	while tickAcc >= tickSeconds:
+		tickAcc -= tickSeconds
+		if phase == Phase.Play and itemMode == 0 and not pauseMode and not helpVisible:
 			tick()
 
 	if TranslationServer.get_locale() != lastLocale:
@@ -743,20 +916,40 @@ func _physics_process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
-	if exiting:
-		if event.is_action("ui_accept") or event.is_action("ui_cancel"):
-			goVillage()
-			get_viewport().set_input_as_handled()
+
+	# 先存下来：下面几个分支会 change_scene / reload，节点一旦离开场景树
+	# get_viewport() 就返回 null 了（`Cannot call method 'set_input_as_handled' on a null value`）。
+	var viewport: Viewport = get_viewport()
+	if viewport == null:
 		return
+
+	# 领奖画面：按任意键回村庄（原版 screen 300 的 "press any key"）
+	if rewardVisible:
+		viewport.set_input_as_handled()
+		goVillage()
+		return
+
+	if event.is_action("pause") and phase == Phase.Play:
+		if pauseMode:
+			closePause()
+		else:
+			openPause()
+		viewport.set_input_as_handled()
+		return
+
+	if pauseMode or helpVisible:
+		return
+
 	if event.is_action("restart"):
+		viewport.set_input_as_handled()
 		get_tree().reload_current_scene()
 	elif event.is_action("cycle_language"):
+		viewport.set_input_as_handled()
 		Settings.cycleLocale()
 		refreshText()
 	elif event.is_action("dev_stage_prev"):
+		viewport.set_input_as_handled()
 		cycleStage(-1)
 	elif event.is_action("dev_stage_next"):
+		viewport.set_input_as_handled()
 		cycleStage(1)
-	else:
-		return
-	get_viewport().set_input_as_handled()

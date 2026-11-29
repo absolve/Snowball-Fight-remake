@@ -1,8 +1,6 @@
 keys,en,zh_CN
-HINT_CONTROLS,A/D MOVE · SPACE CHARGE · ↓ SPECIAL · 3 ITEM · F2 LANG,A/D 移动 · 空格蓄力 · ↓ 必杀 · 3 道具 · F2 语言
-HINT_STAGE,STAGE %s,第 %s 关
 HINT_TITLE,PRESS ENTER,按回车键
-HINT_VILLAGE,ARROWS MOVE · ENTER SELECT,方向键移动 · 回车确认
+HINT_VILLAGE,ARROWS MOVE · ENTER SELECT · ESC MENU,方向键移动 · 回车确认 · ESC 菜单
 HINT_SHOP,←→ ITEM  ↑↓ BUY/EXIT  ENTER  ESC,←→ 选商品  ↑↓ 买/走  回车  ESC
 MSG_CLEAR,CLEAR!,通关！
 MSG_DEFEAT,YOU LOSE,失败
@@ -24,7 +22,7 @@ ITEM_1_DESC,Groggy the enemy for 7 sec,使敌人眩晕 7 秒
 ITEM_2,Rock,石头
 ITEM_2_DESC,Heavy hit: 19 damage,重击：固定 19 点伤害
 ITEM_3,Ice Ball,冰球
-ITEM_3_DESC,Freeze the enemy for 6.5 sec,冰冻敌人 6.5 秒
+ITEM_3_DESC,Freezing the enemies for 7 sec,冰冻敌人 7 秒
 ITEM_4,Heavy Ball,重球
 ITEM_4_DESC,Double damage + accuracy down,双倍伤害并降低敌人准度
 ITEM_5,Candy,糖果
@@ -51,3 +49,32 @@ SCHOOL_3,Western Boys,西区少年
 SCHOOL_4,Northern Boys,北区少年
 SCHOOL_CHALLENGE,%s challenged you!,%s 向你发起挑战！
 VILLAGE_NO_ADMITTANCE,NO ADMITTANCE,禁止入内
+MENU_PLAY,Play,开始游戏
+MENU_INSTRUCTIONS,Instructions,游戏说明
+MENU_CONFIG,Configuration,设置
+MENU_QUIT,Quit,退出
+CFG_SOUND,Sound,音效
+CFG_VIBRATION,Vibration,震动
+CFG_SPEED,Speed,速度
+CFG_INVINCIBLE,Invincible,无敌
+CFG_ON,ON,开
+CFG_OFF,OFF,关
+CFG_HINT,UP/DOWN SELECT · LEFT/RIGHT CHANGE · ENTER BACK,上下选择 · 左右修改 · 回车返回
+PAUSE_RESUME,Resume,继续战斗
+PAUSE_MAIN_MENU,Main Menu,回主菜单
+PAUSE_SOUND,Sound,音效
+PAUSE_INSTRUCTIONS,Instructions,操作说明
+PAUSE_QUIT,Quit,退出游戏
+INS_CONTROLS,Control Keys,操作方式
+INS_MOVE,Move left / right,左右移动
+INS_SPECIAL,Special attack,特殊攻击
+INS_THROW,Charge & throw (press twice),蓄力投掷（按两次）
+INS_ITEMS,Use items,使用道具
+INS_OFFENSE,Offense items,攻击道具
+INS_DEFENSE,Defense items,防御道具
+INS_HINT,ENTER NEXT PAGE · ESC BACK,回车翻页 · ESC 返回
+INS_SKIP,CLICK / ENTER TO CONTINUE,点击或回车继续
+REWARD_GOOD_JOB,Good Job!,干得漂亮！
+REWARD_ACQUIRED,Acquired,获得
+REWARD_GOLD_LABEL,Gold:,金币：
+REWARD_PRESS,press any key to continue,按任意键继续
