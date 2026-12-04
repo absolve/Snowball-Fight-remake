@@ -93,12 +93,7 @@
 
 ## 对照原版
 
-原版 jar **没有入库**（体积 + 版权）。本机放在：
-
-```
-C:\Users\xunteng\Downloads\Snowball-Fight_J2ME_EN_SnowBallFight-HD-Nokia-S40-240x320\
-  SnowBallFight_NokiaS40_240x320_HD\SnowBallFight_NokiaS40_240x320_HD.jar
-```
+原版 jar **没有入库**（体积 + 版权），需要自己准备一份 `SnowBallFight_NokiaS40_240x320_HD.jar` 做对照。
 
 想亲手跑一遍对照，用 J2ME 模拟器打开这个 `.jar` 即可：
 

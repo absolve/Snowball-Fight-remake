@@ -7,7 +7,7 @@
 
 | 项 | 路径 / 值 |
 |---|---|
-| 原始 jar | `SnowBallFight_NokiaS40_240x320_HD.jar`（277,029 B，**未入库**；本机在 `C:\Users\xunteng\Downloads\Snowball-Fight_J2ME_EN_SnowBallFight-HD-Nokia-S40-240x320\…\`） |
+| 原始 jar | `SnowBallFight_NokiaS40_240x320_HD.jar`（277,029 B，**未入库**，需自行准备） |
 | 清单 | 同目录 `…​.jad`（CLDC-1.1 / MIDP-2.0，MIDlet `SnowBallFight`） |
 | 类文件 | `SnowBallFight.class`（648 B）+ `GameScreen.class`（47,409 B） |
 | 反编译源码 | `GameScreen.java`，**2,693 行**（全部逻辑都在这一个类里） |
@@ -71,7 +71,7 @@
 ### 图片清单
 
 `doc/images/` 现在只随仓库发布 5 张（两张示意图 + README 首页三张）。
-早期逐帧对照的截图没有入库，正文里个别链接只在本机有效。
+早期逐帧对照的截图没有入库，正文里个别链接只在本地有效。
 
 | 文件 | 内容 | 用途 |
 |---|---|---|

@@ -606,7 +606,7 @@ func save() -> void:
 | `doc/00-overview.md … xsi-sprite-skins.md` | `doc/00…07` | 同样的“编号分册 + 引用行号”写法 |
 | `doc/tools/as2_*.py`（反编译/常量池工具） | `doc/tools/java_class_probe.py` | 用于核对反编译歧义 |
 | `doc/README.md`（索引 + 可信度分级） | `doc/README.md` | 同上 |
-| `oldGame/Boxhead_2Play.swf` | 原始 jar 不入库（体积 + 版权），只在本机保留 + `doc/08` 记录反编译方法 | 便于复查，但不随仓库分发 |
+| `oldGame/Boxhead_2Play.swf` | 原始 jar 不入库（体积 + 版权），只在本地保留 + `doc/08` 记录反编译方法 | 便于复查，但不随仓库分发 |
 | `code_design.md`（顶层设计） | 由 `doc/07-godot-port-plan.md` 承担 | 规模小得多，不需要单独的设计书 |
 | `_tools_backup/`、`_doc_backup/` | 不需要 | 那是对抗工具链变更的备份，本项目没有类似风险 |
 
@@ -907,7 +907,7 @@ Eastern（学校 1）没有灰图——它开局就开，原版也从来没盖�
 
 另外验证"解锁瞬间"：`stage = 21` 后调一次 `refreshLocks()`，南方校舍的灰图和盖旗同时消失。
 
-## 22. 仓库整理：动画资源归位、去掉本机路径、加 .gitignore（第五轮）
+## 22. 仓库整理：动画资源归位、去掉本地路径、加 .gitignore（第五轮）
 
 ### 22.1 动画资源从 `scene/` 挪到 `assets/frames/`
 
@@ -928,26 +928,17 @@ assets/frames/
 - `check_style.py` 原来整目录跳过 `assets/`，现在只跳过 `.godot/`
   （图片/音频按扩展名自然跳过），所以 `assets/frames/*.tres` 也会被检查
 
-### 22.2 文档里不再出现本机路径
+### 22.2 文档里不再出现本地路径
 
-清掉 8 处写死了盘符的路径：参考项目的代码规范文件（2 处）、原版 jar（3 处）、
-反编译产物 `GameScreen.class`、素材拷贝命令里的 `$src`、根 README 的 jar 路径。
+清掉写死本地绝对路径的说明：参考项目只写项目名，原版资源只写文件名（需自备），
+反编译与素材命令只写相对目录。
 
-统一改成相对路径或占位符：
-
-| 原来 | 现在 |
-|---|---|
-| 参考项目 `boxHead-remake` 的绝对路径 | 只写项目名 |
-| 原版 jar 的绝对路径 | 只写文件名（需自备） |
-| 反编译产物的绝对路径 | `<解包目录>/GameScreen.class` |
-| 素材拷贝脚本的 `$src` | `$src = '<原版解包目录>'` |
-
-校验：全仓 `*.md` / `*.py` / `project.godot` 里除 `res://` `user://` 外，
-已经没有任何盘符路径。
+校验：全仓 `*.md` / `*.py` / `project.godot` 里除引擎虚拟路径（`res://`、`user://`）外，
+不再出现任何本地绝对路径。
 
 ### 22.3 `.gitignore`
 
-按"能用命令重建 or 只属于本机"的原则重写，逐段写了中文注释：
+按"能用命令重建 or 只属于本地"的原则重写，逐段写了中文注释：
 
 | 忽略 | 原因 |
 |---|---|
@@ -1003,11 +994,7 @@ static func resolveFor(isExported: bool, isWeb: bool, exeDir: String) -> String:
 ### 23.3 校验
 
 19 项测试全过：`resolveFor` 的 4 种组合 + 末尾补 `/`、当前环境（命令行跑）落在 `user://`、
-存档写盘→读回、设置写盘→读回。实际落盘位置：
-
-```
-C:/Users/<user>/AppData/Roaming/Godot/app_userdata/Snowball Fight Remake/save.cfg
-```
+存档写盘→读回、设置写盘→读回。命令行环境下实际落在 Godot 的 `user://` 对应目录。
 
 ## 24. 对照真机（KEmulator）补齐的六处差异
 
@@ -1829,7 +1816,7 @@ doc/tools/
 | ✅ 随仓库发布 | **5** | `grid-model` / `village-map`（示意图）+ `m2-title` / `m2-village` / `m3-victory`（README 首页三张） |
 | 🚫 仅本地 | **22** | `m0`/`m1` 里程碑、`m2-menu`/`m2-shop`/`m3-settings`、全部 `m4-*` |
 
-后果是有意的：doc/07 正文里那些 m4-\* 截图链接在本机能看、在 GitHub 上失效。
+后果是有意的：doc/07 正文里那些 m4-\* 截图链接在本地能看、在 GitHub 上失效。
 doc/README 的图片清单表跟着加了「发布」一列，逐张标了 ✅/🚫。
 
 ### 43.2 已经入库的要先摘掉索引
