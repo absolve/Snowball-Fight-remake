@@ -15,6 +15,8 @@ var gold: int = 0
 var stage: int = 11
 var mana: int = 0
 var cleared: bool = false
+## 这一战刚刚打通最后一关（只在本次结算为 true，用来只播一次通关图）
+var justCleared: bool = false
 ## 5 格，{} = 空，{id, uses}
 var bag: Array = []
 ## 当前这一战（enterSchool 写入，Battle 读取）
@@ -56,6 +58,7 @@ func continueGame() -> bool:
 	stage = int(config.get_value("save", "stage", Db.balance.firstStage))
 	mana = int(config.get_value("save", "mana", 0))
 	cleared = bool(config.get_value("save", "cleared", false))
+	justCleared = false
 	var savedBag: Variant = config.get_value("save", "bag", [])
 	bag = savedBag if savedBag is Array and savedBag.size() > 0 else defaultBag()
 	pendingStage = 0
@@ -79,6 +82,7 @@ func resetMemory() -> void:
 	stage = Db.balance.firstStage
 	mana = 0
 	cleared = false
+	justCleared = false
 	bag = defaultBag()
 	pendingStage = 0
 	pendingAdvances = false
@@ -135,15 +139,23 @@ func finishBattle(won: bool, stageId: int, advances: bool) -> int:
 	else:
 		earned = Db.balance.goldLose
 	gold += earned
+	justCleared = false
 
 	if won and advances and not cleared and stageId == stage:
 		var nextId: int = Db.nextStage(stageId)
 		if nextId == 0:
 			cleared = true
+			justCleared = true
 		else:
 			stage = nextId
 
-	lastResult = {"won": won, "gold": earned, "stage": stageId, "cleared": cleared}
+	lastResult = {
+		"won": won,
+		"gold": earned,
+		"stage": stageId,
+		"cleared": cleared,
+		"justCleared": justCleared,
+	}
 	pendingStage = 0
 	save()
 	changed.emit()

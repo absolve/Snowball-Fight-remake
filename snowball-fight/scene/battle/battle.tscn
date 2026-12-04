@@ -11,6 +11,7 @@
 [ext_resource type="Script" uid="uid://1iytrmqfcp5r" path="res://script/battle/charge_bar.gd" id="10_charge"]
 [ext_resource type="Script" path="res://script/battle/stage_intro.gd" id="11_intro"]
 [ext_resource type="Texture2D" path="res://assets/sprites/mm.png" id="12_mm"]
+[ext_resource type="Texture2D" path="res://assets/sprites/allClear.png" id="13_allclear"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pause"]
 bg_color = Color(1, 1, 1, 1)
@@ -341,6 +342,68 @@ theme_override_colors/font_color = Color(1, 1, 0.8, 1)
 theme_override_font_sizes/font_size = 8
 horizontal_alignment = 1
 text = "press any key to continue"
+[node name="allClear" type="Node2D" parent="hud"]
+visible = false
+
+[node name="bg" type="ColorRect" parent="hud/allClear"]
+offset_left = 0.0
+offset_top = 50.0
+offset_right = 240.0
+offset_bottom = 220.0
+mouse_filter = 2
+color = Color(1, 1, 1, 1)
+
+[node name="art" type="Sprite2D" parent="hud/allClear"]
+position = Vector2(20, 20)
+texture = ExtResource("13_allclear")
+centered = false
+
+[node name="clickArea" type="Control" parent="hud/allClear"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 256.0
+offset_bottom = 320.0
+
+[node name="specialCutscene" type="Node2D" parent="hud"]
+visible = false
+
+[node name="white" type="ColorRect" parent="hud/specialCutscene"]
+visible = false
+offset_left = 0.0
+offset_top = 50.0
+offset_right = 256.0
+offset_bottom = 222.0
+mouse_filter = 2
+color = Color(1, 1, 1, 1)
+
+[node name="bar" type="ColorRect" parent="hud/specialCutscene"]
+visible = false
+offset_left = 0.0
+offset_top = 80.0
+offset_right = 256.0
+offset_bottom = 200.0
+mouse_filter = 2
+color = Color(0, 0.152941, 0.741176, 1)
+
+[node name="snapshot" type="Node2D" parent="hud/specialCutscene"]
+visible = false
+
+[node name="art0" type="Sprite2D" parent="hud/specialCutscene"]
+visible = false
+
+[node name="art1" type="Sprite2D" parent="hud/specialCutscene"]
+visible = false
+
+[node name="art2" type="Sprite2D" parent="hud/specialCutscene"]
+visible = false
+
+[node name="sp" type="Sprite2D" parent="hud/specialCutscene"]
+visible = false
+centered = false
+
+[node name="hero" type="Sprite2D" parent="hud/specialCutscene"]
+visible = false
+
 [node name="slotHit0" type="Control" parent="hud" unique_id=1321507052]
 layout_mode = 3
 anchors_preset = 0

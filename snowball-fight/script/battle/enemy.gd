@@ -182,12 +182,16 @@ func isFrozen() -> bool:
 	return status == "frozen"
 
 
-func applyStatus(kind: String, durationTicks: int) -> void:
+func applyStatus(kind: String, durationTicks: int, interruptMove: bool = false) -> void:
 	if not alive or kind.is_empty():
 		return
 	status = kind
 	statusTicks = durationTicks
 	accurate = kind != "groggy"
+	# 原版：普通冰球（wp 3）和全屏必杀会把 e_move_dir 清 0；普通懵球（wp 1/4）不会
+	if interruptMove:
+		moveState = MoveState.Idle
+		stateTicks = 0
 	refreshStatusIcon()
 
 
@@ -247,12 +251,16 @@ func tickMove() -> void:
 				toCooldown()
 		MoveState.Horiz:
 			var step: int = BOSS_STEP_TICKS if isBoss else ENEMY_STEP_TICKS
-			if stateTicks % step == 0:
+			# 原版 Boss 在 dir=22/24/…/30 时走，即第 1、3、5、7、9 个 tick；
+			# 小怪在 -24/-27/-30（原版右移）走，即第 3、6、9 个 tick。
+			var phase: int = 1 if isBoss else 0
+			if stateTicks % step == phase:
 				shift(moveDir, 0)
 			if stateTicks >= HORIZ_TICKS:
 				toCooldown()
 		MoveState.Vert:
-			if stateTicks % 2 == 0:
+			# 原版 e_move 的 11..14：第 1、3 个 tick 各走一格（12、14），共 2 行
+			if stateTicks == 1 or stateTicks == 3:
 				shift(0, moveDir)
 			if stateTicks >= VERT_TICKS:
 				toCooldown()

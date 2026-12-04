@@ -23,6 +23,18 @@ const FX_MISS: Texture2D = preload("res://assets/sprites/pok.png")
 const FX_EXPLODE: Texture2D = preload("res://assets/sprites/effect1.png")
 const FX_HURT: Texture2D = preload("res://assets/sprites/h_bbang.png")
 
+## 必杀过场（原版 screen 8 → screen 9，doc/08 §4）
+const SPECIAL_ART: Array[Texture2D] = [
+	preload("res://assets/sprites/special0.png"),
+	preload("res://assets/sprites/special1.png"),
+	preload("res://assets/sprites/special2.png"),
+]
+const SPECIAL_SP: Array[Texture2D] = [
+	preload("res://assets/sprites/sp1.png"),
+	preload("res://assets/sprites/sp2.png"),
+	preload("res://assets/sprites/sp3.png"),
+]
+
 const ENEMY_SCENE: PackedScene = preload("res://scene/battle/enemy.tscn")
 const VILLAGE_SCENE: String = "res://scene/village/village.tscn"
 const TITLE_SCENE: String = "res://scene/boot/title.tscn"
@@ -63,6 +75,17 @@ var helpVisible: bool = false
 ## 领奖画面（原版 screen 300）：Good Job / Acquired / Gold / press any key
 var rewardVisible: bool = false
 var rewardTimer: float = 0.0
+## 通关图（原版 screen 1000）：打完 44 关先出这张，按键后才进领奖画面
+var allClearVisible: bool = false
+## 必杀过场：0 = 不在过场，1 = 原版 screen 8（蓝色横幅），2 = screen 9（白底 + sp 滑入）
+var specialActive: bool = false
+var specialStage: int = 0
+var specialStep: int = 0
+var specialTier: int = 0
+## 过场用独立时钟：总时长 fixed 为 balance.specialCutsceneSeconds（96 帧），
+## 不跟 Speed 档位缩放，否则慢档下会拖到 20 秒。
+var specialAcc: float = 0.0
+var specialStepSeconds: float = 0.1
 
 # ---- 内部状态
 var tickAcc: float = 0.0
@@ -90,7 +113,6 @@ var sceneChanged: bool = false
 @onready var chargeBar: ChargeBar = $hud/chargeBar
 @onready var messageBg: ColorRect = $hud/messageBg
 @onready var messageLabel: Label = $hud/messageLabel
-@onready var flashOverlay: ColorRect = $hud/flash
 @onready var pauseRoot: Node2D = $hud/pause
 @onready var pauseRows: Array[Label] = [
 	$hud/pause/row1, $hud/pause/row2, $hud/pause/row3, $hud/pause/row4, $hud/pause/row5,
@@ -109,6 +131,17 @@ var sceneChanged: bool = false
 @onready var rewardGoldValue: Label = $hud/reward/goldValueLabel
 @onready var rewardHint: Label = $hud/reward/hintLabel
 @onready var rewardClick: Control = $hud/reward/clickArea
+@onready var allClearRoot: Node2D = $hud/allClear
+@onready var allClearClick: Control = $hud/allClear/clickArea
+@onready var specialRoot: Node2D = $hud/specialCutscene
+@onready var specialWhite: ColorRect = $hud/specialCutscene/white
+@onready var specialBar: ColorRect = $hud/specialCutscene/bar
+@onready var specialSnapshot: Node2D = $hud/specialCutscene/snapshot
+@onready var specialArt: Array[Sprite2D] = [
+	$hud/specialCutscene/art0, $hud/specialCutscene/art1, $hud/specialCutscene/art2,
+]
+@onready var specialSp: Sprite2D = $hud/specialCutscene/sp
+@onready var specialHero: Sprite2D = $hud/specialCutscene/hero
 @onready var itemIcons: Array[Sprite2D] = [
 	$hud/itemIcon0, $hud/itemIcon1, $hud/itemIcon2, $hud/itemIcon3, $hud/itemIcon4,
 ]
@@ -144,9 +177,12 @@ func _ready() -> void:
 	for index in slotHits.size():
 		slotHits[index].gui_input.connect(onSlotClicked.bind(index))
 	rewardClick.gui_input.connect(onRewardClicked)
+	allClearClick.gui_input.connect(onAllClearClicked)
 
 	enemySkin = randi() % 2
 	spawnEnemies()
+	for index in specialArt.size():
+		specialArt[index].texture = SPECIAL_ART[index]
 	# 原版开局先拼一屏「STAGE N」（state == 2），这期间不能操作
 	stageIntro.play(stageData.index)
 	player.active = false
@@ -186,10 +222,12 @@ func spawnEnemies() -> void:
 		boss.queue_free()
 	boss = null
 
-	# 开火周期：2 怪 18 tick、3/4 怪 21 tick（doc/02 §5）
+	# 开火周期：2 怪 18 tick、3/4 怪 21 tick（doc/02 §5）。
+	# 这里必须用**基准 tick**（0.1s）换算：fireTick 是 tick 数，不能随 Speed 档位漂移，
+	# 否则慢档下 18 tick 的周期会缩到 8 tick，fireTick=17/20 的敌人永远轮不到开火。
 	var cycleSeconds: float = data.fireCycleSmall if stageData.enemyCount == 2 \
 		else data.fireCycleLarge
-	cycle = int(round(cycleSeconds / tickSeconds))
+	cycle = int(round(cycleSeconds / data.tickSeconds))
 
 	var fireTicks: Array[int] = [8, 17, 20, 4]
 	for index in stageData.enemyCount:
@@ -223,14 +261,19 @@ func tickEnemies() -> void:
 			if enemy.tickDeath():
 				corpseGone = true
 			continue
-		enemy.tickStatus()
+		# 原版顺序：先判定开火（用移动前的列算瞄准），再跑移动状态机
+		if not enemy.isFrozen() and tickCount == enemy.fireTick and randi() % 3 != 1:
+			fireEnemyShot(enemy)
 		if enemy.wantsDecision():
-			decideEnemyMove(enemy, index)
-		if not enemy.isFrozen():
+			# 原版 dir == 0：只有没被冻住才决策，决策这一 tick 不移动
+			if not enemy.isFrozen():
+				decideEnemyMove(enemy, index)
+		else:
+			# 上状态时 e_move_dir 已被清 0，冻结期间只停决策和开火，解冻后重新决策
 			enemy.tickMove()
-			if tickCount == enemy.fireTick and randi() % 3 != 1:
-				fireEnemyShot(enemy)
 		enemy.tickIdle()
+		# 原版状态倒计时在 draw_enemy 里，等于这一 tick 的逻辑全跑完才减
+		enemy.tickStatus()
 	if corpseGone:
 		checkBattleEnd()
 
@@ -286,14 +329,15 @@ func tickBoss() -> void:
 		if boss.tickDeath():
 			checkBattleEnd()
 		return
-	boss.tickStatus()
+	# 原版 Boss 也是先开火、再跑移动状态机；决策 tick 只决策不移动
+	if tickCount == boss.fireTick and randi() % 3 != 1:
+		fireEnemyShot(boss)
 	if boss.wantsDecision():
 		decideBossMove()
-	if not boss.isFrozen():
+	else:
 		boss.tickMove()
-		if tickCount == boss.fireTick and randi() % 3 != 1:
-			fireEnemyShot(boss)
 	boss.tickIdle()
+	boss.tickStatus()
 
 
 func decideBossMove() -> void:
@@ -320,12 +364,11 @@ func fireEnemyShot(shooter: Enemy) -> void:
 			weaponId = 1 + randi() % 3
 		elif randi() % 2 == 0:
 			weaponId = 1 + randi() % 3
-	elif randi() % 4 == 1:
+	elif shooter.accurate and randi() % 4 == 1:
 		weaponId = 1 + randi() % 3
 
 	var sprite: Sprite2D = Sprite2D.new()
 	sprite.texture = Db.itemIcon(weaponId)
-	sprite.centered = false
 	projectiles.add_child(sprite)
 	enemyShots.append({
 		"sprite": sprite,
@@ -361,7 +404,8 @@ func tickEnemyShots() -> void:
 		ball.position = ballPos
 		var shadow: Sprite2D = shot.get("shadow")
 		if shadow != null:
-			shadow.position = Vector2(ballPos.x, ballPos.y + 11.0)
+			# 原版：影子固定在 (e_snow_y*6+17)*2，和球之间隔 (4+gap)*2 像素
+			shadow.position = Vector2(ballPos.x, (float(shot.row) * 6.0 + 17.0) * 2.0)
 
 		var resolved: bool = false
 		if float(shot.row) == 13.0:
@@ -380,8 +424,11 @@ func checkPlayerHit(shot: Dictionary) -> bool:
 		return false
 	if not Combat.hitsHero(float(shot.x), player.col, int(shot.drift)):
 		return false
-	# 原版 god_mode：无敌时雪球直接穿过，不掉血也不上状态（GameScreen.java:1864）
+	# 原版无敌时仍然播受伤音效 + 震动，只是不扣血、不上状态（GameScreen.java:1864）
 	if Settings.invincible:
+		Audio.play(Audio.Sfx.Hurt)
+		if Settings.vibrationOn and OS.has_feature("mobile"):
+			Input.vibrate_handheld(80)
 		return true
 	var info: Dictionary = Combat.enemyHit(int(shot.weapon), schoolData.enemyDamage)
 	player.takeHit(int(info.damage), str(info.status))
@@ -397,7 +444,6 @@ func checkPlayerHit(shot: Dictionary) -> bool:
 func onPlayerThrew(real: int, weaponId: int) -> void:
 	var sprite: Sprite2D = Sprite2D.new()
 	sprite.texture = Db.itemIcon(weaponId)
-	sprite.centered = false
 	projectiles.add_child(sprite)
 	var shadow: Sprite2D = makeShadow()
 	var shot: Dictionary = {
@@ -406,8 +452,11 @@ func onPlayerThrew(real: int, weaponId: int) -> void:
 		"col": player.col,
 		"row": 12.0,
 		"lastRow": float(9 - real),
+		# 原版 make_attack：抛物线顶点行；gap 先随上升 +3，越过顶点后再 -3
+		"topRow": float(10 - real / 2) if real % 2 == 0 else float(9 - real / 2),
 		"real": real,
 		"weapon": weaponId,
+		"gap": 3,
 	}
 	placeBall(shot)
 	shots.append(shot)
@@ -421,6 +470,11 @@ func tickShots() -> void:
 			continue
 		var shot: Dictionary = shots[index]
 		shot.row = maxf(float(shot.row) - 1.0, float(shot.lastRow))
+		# 原版：高于顶点行时 snow_gap += 3，低于顶点行时 -= 3（可以变负）
+		if float(shot.row) > float(shot.topRow):
+			shot.gap = int(shot.gap) + 3
+		elif float(shot.row) < float(shot.topRow):
+			shot.gap = int(shot.gap) - 3
 		placeBall(shot)
 		if float(shot.row) <= float(shot.lastRow):
 			resolveShot(shot)
@@ -432,11 +486,10 @@ func tickShots() -> void:
 				shots.remove_at(index)
 
 
-## 雪球底下的影子（原版 `imgShadow` = shadow0.png 14×8，画在球的下方）
+## 雪球底下的影子（原版 `imgShadow` = shadow0.png 14×8，绘制锚点是**中心**）
 func makeShadow() -> Sprite2D:
 	var shadow: Sprite2D = Sprite2D.new()
 	shadow.texture = SHADOW
-	shadow.centered = false
 	projectiles.add_child(shadow)
 	return shadow
 
@@ -444,11 +497,12 @@ func makeShadow() -> Sprite2D:
 func placeBall(shot: Dictionary) -> void:
 	var ball: Sprite2D = shot.sprite
 	var posX: float = int(shot.col) * Db.balance.columnWidth
-	var posY: float = float(shot.row) * 14.0 + 8.0
-	ball.position = Vector2(posX, posY)
+	# 原版：影子在 (snow_y*7+4)*2，球在影子中心上方 snow_gap*2 像素
+	var baseY: float = float(shot.row) * 14.0 + 8.0
+	ball.position = Vector2(posX, baseY - float(shot.gap) * 2.0)
 	var shadow: Sprite2D = shot.get("shadow")
 	if shadow != null:
-		shadow.position = Vector2(posX, posY + 9.0)
+		shadow.position = Vector2(posX, baseY)
 
 
 func resolveShot(shot: Dictionary) -> void:
@@ -468,7 +522,8 @@ func resolveShot(shot: Dictionary) -> void:
 			player.mana = Combat.manaGain(player.mana)
 			enemy.takeDamage(damage)
 			if not str(statusInfo.status).is_empty():
-				enemy.applyStatus(str(statusInfo.status), int(statusInfo.ticks))
+				enemy.applyStatus(str(statusInfo.status), int(statusInfo.ticks),
+					str(statusInfo.status) == "frozen")
 			hitFx(enemy.position, weaponId)
 			Audio.play(Audio.Sfx.Hit)
 			return
@@ -477,7 +532,9 @@ func resolveShot(shot: Dictionary) -> void:
 		var result: Dictionary = Combat.hitsBoss(real, shotCol, boss.col)
 		if bool(result.hit):
 			player.mana = Combat.manaGain(player.mana)
-			var total: int = damage + (data.bossCritBonus if bool(result.crit) else 0)
+			var total: int = Combat.bossShotDamage(weaponId, data.heroDamage)
+			if bool(result.crit):
+				total += data.bossCritBonus
 			boss.takeDamage(total)
 			hitFx(boss.position, weaponId)
 			Audio.play(Audio.Sfx.Hit)
@@ -543,37 +600,156 @@ func useItem(slot: int) -> void:
 # ---- 特殊攻击
 
 func useSpecial() -> void:
+	if specialActive:
+		return
 	var tier: int = Combat.specialTier(player.mana)
 	if tier == 0:
 		showMessage(tr("MSG_NO_MANA"))
 		return
-	var damage: int = Combat.shotDamage(player.weapon, Combat.specialDamage(tier))
+	# 原版 use_special：先切 screen 8，伤害要等 screen 9 第 46 tick 才结算
+	specialTier = tier
+	specialActive = true
+	specialStage = 1
+	specialStep = 1
+	# 96 帧（50 + 46）铺满 specialCutsceneSeconds
+	specialStepSeconds = maxf(0.02, Db.balance.specialCutsceneSeconds / 96.0)
+	specialAcc = 0.0
+	player.active = false
+	player.charging = false
+	player.charge = 0.0
+	itemMode = 0
+	messageBg.visible = false
+	messageLabel.visible = false
+	specialRoot.visible = true
+	specialWhite.visible = false
+	specialSnapshot.visible = false
+	specialSp.visible = false
+	specialHero.visible = false
+	specialBar.visible = true
+	updateSpecialArt()
+	Audio.play(Audio.Sfx.Special)
+	if Settings.vibrationOn and OS.has_feature("mobile"):
+		Input.vibrate_handheld(260)
+
+
+## 原版 screen 8 的逐帧摆位：只在指定 ani_step 画，中间帧是空屏（闪烁感）
+func updateSpecialArt() -> void:
+	var show_art: bool = specialStep <= 2 or specialStep == 8 or specialStep == 16 \
+		or specialStep == 23 or specialStep == 30
+	specialArt[0].visible = show_art
+	specialArt[1].visible = show_art
+	specialArt[2].visible = specialStep == 37
+
+	var x: float = 88.0
+	if specialStep >= 30:
+		x = 110.0
+	elif specialStep >= 23:
+		x = 108.0
+	elif specialStep >= 16:
+		x = 102.0
+	elif specialStep >= 8:
+		x = 96.0
+	specialArt[0].position = Vector2(88, 140)
+	specialArt[1].position = Vector2(x, 178)
+	specialArt[2].position = Vector2(116, 176)
+
+
+func enterSpecialScreen9() -> void:
+	specialBar.visible = false
+	specialWhite.visible = true
+	specialSnapshot.visible = true
+	specialSp.visible = true
+	specialHero.visible = true
+	specialSp.texture = SPECIAL_SP[clampi(specialTier - 1, 0, 2)]
+	buildSpecialSnapshot()
+	updateSpecialSp()
+
+
+## 白底上重画一遍敌人 / Boss / 敌球 / 英雄（原版 screen 9 的做法）
+func buildSpecialSnapshot() -> void:
+	for child in specialSnapshot.get_children():
+		child.queue_free()
+	for enemy in enemies:
+		if not enemy.alive:
+			continue
+		var copy: Sprite2D = Sprite2D.new()
+		copy.texture = enemy.sprite.sprite_frames.get_frame_texture(
+			enemy.sprite.animation, enemy.sprite.frame)
+		copy.position = enemy.position
+		specialSnapshot.add_child(copy)
+	if boss != null and boss.alive:
+		var boss_copy: Sprite2D = Sprite2D.new()
+		boss_copy.texture = boss.sprite.sprite_frames.get_frame_texture(
+			boss.sprite.animation, boss.sprite.frame)
+		boss_copy.position = boss.position
+		specialSnapshot.add_child(boss_copy)
+	for shot in enemyShots:
+		var ball: Sprite2D = shot.get("sprite")
+		if not is_instance_valid(ball):
+			continue
+		var ball_copy: Sprite2D = Sprite2D.new()
+		ball_copy.texture = ball.texture
+		ball_copy.position = ball.position
+		specialSnapshot.add_child(ball_copy)
+	specialHero.texture = player.sprite.sprite_frames.get_frame_texture(&"idle", 0)
+	specialHero.position = player.position
+
+
+func updateSpecialSp() -> void:
+	var x: float = (158.0 - specialStep * 3.0) * 2.0
+	var y: float = 0.0
+	if specialTier >= 3:
+		x = (168.0 - specialStep * 3.0) * 2.0
+		y = 60.0
+	specialSp.position = Vector2(x, y)
+
+
+## 每个基准 tick 推进一步：screen 8 走 50 帧，screen 9 走 46 帧
+func advanceSpecial() -> void:
+	if specialStage == 1:
+		specialStep += 1
+		if specialStep >= 50:
+			specialStage = 2
+			specialStep = 0
+			enterSpecialScreen9()
+		else:
+			updateSpecialArt()
+		return
+	if specialStage != 2:
+		return
+	specialStep += 1
+	if specialStep >= 46:
+		finishSpecial()
+	else:
+		updateSpecialSp()
+
+
+func finishSpecial() -> void:
+	specialActive = false
+	specialStage = 0
+	specialStep = 0
+	specialRoot.visible = false
+	for child in specialSnapshot.get_children():
+		child.queue_free()
+
+	var damage: int = Combat.shotDamage(player.weapon, Combat.specialDamage(specialTier))
 	for enemy in enemies:
 		if not enemy.alive:
 			continue
 		enemy.takeDamage(damage)
-		if tier == 2:
-			enemy.applyStatus("frozen", 65)
-		elif tier == 3:
-			enemy.applyStatus("groggy", 80)
+		if specialTier == 2:
+			enemy.applyStatus("frozen", 65, true)
+		elif specialTier == 3:
+			enemy.applyStatus("groggy", 80, true)
+		spawnFx(FX_EXPLODE, enemy.position, 0.35)
 	if boss != null and boss.alive:
-		boss.takeDamage(damage)
+		boss.takeDamage(Combat.bossShotDamage(player.weapon, Combat.specialDamage(specialTier)))
+		spawnFx(FX_EXPLODE, boss.position, 0.35)
 
 	player.spendMana()
-	player.charging = false
-	player.charge = 0.0
-	flashScreen()
-	showMessage(tr("MSG_SPECIAL"))
-	Audio.play(Audio.Sfx.Special)
-	for enemy in enemies:
-		if enemy.alive:
-			spawnFx(FX_EXPLODE, enemy.position, 0.35)
-
-
-func flashScreen() -> void:
-	flashOverlay.modulate.a = 0.7
-	var tween: Tween = create_tween()
-	tween.tween_property(flashOverlay, "modulate:a", 0.0, 0.35)
+	player.active = phase == Phase.Play and itemMode == 0
+	specialTier = 0
+	refreshHud()
 
 
 # ---- 暂停菜单（原版 screen 100）
@@ -702,7 +878,10 @@ func scheduleExit(didWin: bool) -> void:
 	# 空中还没落地的雪球要清掉，否则会停在地面上
 	clearProjectiles()
 	player.setResult(didWin)
-	closeItemMenu()
+	# 这里不能调 closeItemMenu()：它会把 player.active 重新设回 true，
+	# 过场期间按空格还能把雪球扔出来。直接收起菜单并保持玩家冻结。
+	itemMode = 0
+	player.active = false
 	pauseMode = false
 	pauseRoot.visible = false
 	helpVisible = false
@@ -722,9 +901,25 @@ func onBannerShown() -> void:
 	Audio.play(Audio.Sfx.Win if won else Audio.Sfx.Lose)
 
 
-## 过场播完 → 原版 screen 300 的领奖画面，按任意键才回村庄
+## 过场播完 → 原版 screen 300 的领奖画面，按任意键才回村庄；
+## 如果是刚打通最后一关，先插一张 screen 1000 的通关图。
 func onCutsceneFinished() -> void:
 	hud.visible = true
+	if bool(Game.lastResult.get("justCleared", false)):
+		showAllClear()
+	else:
+		showReward()
+
+
+func showAllClear() -> void:
+	allClearVisible = true
+	allClearRoot.visible = true
+	player.visible = false
+
+
+func showReward() -> void:
+	allClearVisible = false
+	allClearRoot.visible = false
 	player.visible = true
 	rewardVisible = true
 	rewardTimer = 15.0
@@ -846,8 +1041,14 @@ func onRewardClicked(event: InputEvent) -> void:
 		goVillage()
 
 
+func onAllClearClicked(event: InputEvent) -> void:
+	if allClearVisible and UiInput.isLeftClick(event):
+		showReward()
+
+
 func onSlotClicked(event: InputEvent, index: int) -> void:
-	if phase != Phase.Play or pauseMode or helpVisible or not UiInput.isLeftClick(event):
+	if specialActive or phase != Phase.Play or pauseMode or helpVisible \
+			or not UiInput.isLeftClick(event):
 		return
 	useItem(index)
 	if itemMode > 0:
@@ -855,6 +1056,8 @@ func onSlotClicked(event: InputEvent, index: int) -> void:
 
 
 func handleInput() -> void:
+	if specialActive:
+		return
 	if pauseMode:
 		pauseInput()
 		return
@@ -898,11 +1101,21 @@ func _physics_process(delta: float) -> void:
 		if rewardTimer <= 0.0:
 			goVillage()
 
-	tickAcc += delta
-	while tickAcc >= tickSeconds:
-		tickAcc -= tickSeconds
-		if phase == Phase.Play and itemMode == 0 and not pauseMode and not helpVisible:
-			tick()
+	if specialActive:
+		specialAcc += delta
+		while specialAcc >= specialStepSeconds:
+			specialAcc -= specialStepSeconds
+			advanceSpecial()
+			if not specialActive:
+				break
+		# 过场期间战斗时钟暂停（原版 screen 8/9 的循环只重绘）
+		tickAcc = 0.0
+	else:
+		tickAcc += delta
+		while tickAcc >= tickSeconds:
+			tickAcc -= tickSeconds
+			if phase == Phase.Play and itemMode == 0 and not pauseMode and not helpVisible:
+				tick()
 
 	if TranslationServer.get_locale() != lastLocale:
 		refreshText()
@@ -914,13 +1127,25 @@ func _physics_process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey and event.pressed and not event.echo):
-		return
-
 	# 先存下来：下面几个分支会 change_scene / reload，节点一旦离开场景树
 	# get_viewport() 就返回 null 了（`Cannot call method 'set_input_as_handled' on a null value`）。
 	var viewport: Viewport = get_viewport()
 	if viewport == null:
+		return
+
+	# 必杀过场期间不接受任何输入（原版 screen 8/9 的循环只重绘）
+	if specialActive:
+		return
+
+	# 通关图：任意键 / 点击进领奖画面（原版 screen 1000 → screen 300）
+	if allClearVisible:
+		var isKey: bool = event is InputEventKey and event.pressed and not event.echo
+		if isKey or UiInput.isLeftClick(event):
+			showReward()
+			viewport.set_input_as_handled()
+		return
+
+	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 
 	# 领奖画面：按任意键回村庄（原版 screen 300 的 "press any key"）

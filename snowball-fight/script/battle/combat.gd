@@ -93,6 +93,19 @@ static func shotDamage(weapon: int, base: int) -> int:
 			return base
 
 
+## Boss 的伤害分支和杂兵不同（原版 decs_e_hp 的 n == 10 分支）：
+## 只有石头（19）和重球（×2）特殊；冰球/懵球都按普通伤害算，且**不给 Boss 上状态**。
+static func bossShotDamage(weapon: int, base: int) -> int:
+	var data: BalanceData = Db.balance
+	match weapon:
+		2:
+			return data.rockDamage
+		4:
+			return int(base * data.heavyDamageMultiplier)
+		_:
+			return base
+
+
 ## 这一击附带的状态：返回 {status: String, ticks: int}
 static func shotStatus(weapon: int) -> Dictionary:
 	match weapon:

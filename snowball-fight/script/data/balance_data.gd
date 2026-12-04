@@ -101,6 +101,7 @@ extends Resource
 @export var stageIntroSeconds: float = 2.0
 @export var victoryAnimSeconds: float = 5.1
 @export var defeatAnimSeconds: float = 10.1
+## 必杀过场（原版 screen 8 + screen 9 共 96 帧）的总时长。固定值，不随 Speed 缩放。
 @export var specialCutsceneSeconds: float = 9.6
 
 @export_group("Gold 金币")

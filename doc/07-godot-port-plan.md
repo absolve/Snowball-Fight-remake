@@ -130,7 +130,7 @@ var hp := Db.balance.hero_hp                  # 106
 var school := Db.school(4)                    # Northern Boys：hp 66 / dmg 14
 var stage := Db.stage(13)                     # 学校 1 第 3 关，Boss 1，Boss HP 40
 var item := Db.item(3)                        # Ice Ball：mult 0.5 + frozen 6.5s
-var next_id := Db.next_stage(14)              # 22（21 被跳过，这是原版行为）
+var next_id := Db.nextStage(14)               # 22（21 被跳过，这是原版行为）
 var unlocked := Db.is_school_unlocked(2, 22)  # true
 var rows := Db.balance.rows_hit_by(4)         # [3, 4, 5]
 var dmg := Db.balance.hero_damage * item.damage_multiplier
@@ -444,8 +444,9 @@ func save() -> void:
 | **M0 手感原型** ✅ | 单个战斗场景：英雄左右移动 + 蓄力投掷 + 3 个固定靶子 + HP/伤害 | **已完成**：见下方截图与验收记录 |
 | **M1 战斗完整** ✅ | 敌人 AI（移动/瞄准/开火/状态）、道具与背包、特殊攻击三档、Boss、胜负 | **已完成**：52 项自动化检查全过，见下方验收记录 |
 | **M2 流程完整** ✅ | 开场序列、村庄地图、商店、学校解锁、13 关推进、存档 | **已完成**：27 项自动化检查全过，见下方验收记录 |
-| **M3 打磨** ✅ | 音效、命中特效、胜负演出、设置页 | **已完成**（触屏与震动按要求后置）；17 项检查全过，见下方记录 |
-| **M4（可选）** | 高清重绘、新内容（更多学校/道具）、挑战模式 | — |
+| **M3 打磨** ✅ | 音效、命中特效、胜负演出、设置页 | **已完成**；17 项检查全过，见下方记录 |
+| **M4 原版审核** ✅ | 反编译原版 jar，逐项对照功能与数值，修移植错误，补通关图与必杀过场 | **已完成**：13 处 bug/缺失已修，差异清单与验证见 [08-audit-2026-12-04.md](08-audit-2026-12-04.md) |
+| **M5（可选）** | 高清重绘、新内容（更多学校/道具）、挑战模式、必杀过场、触屏虚拟按键 | — |
 
 ### M3 验收记录
 
@@ -473,12 +474,12 @@ func save() -> void:
 - `Audio` 用单播放器是**照抄原版**（`MPlay` 里先 `stop/close` 再 `play`）。
   好处是行为一致，坏处是密集命中时上一声会被截断。如果之后想要叠音，
   改成 3–4 个 `AudioStreamPlayer` 的轮询池即可，调用方不用动。
-- **触屏与震动按要求后置**，顺手把之前两处 `Input.vibrate_handheld()` 删掉了
-  （它们本来也只是移动端才生效的占位）。
+- **震动已补回**（`battle.gd` 受击时 `Input.vibrate_handheld(80)`，仅移动端生效，设置项可关）；
+  **触屏虚拟按键仍未做**——菜单、商店、背包、标题可点，战斗走动与蓄力仍要键盘。
 - headless 退出时如果音效还在播，Godot 会报一条
   `resources still in use at exit`（`AudioStreamWAV` 的播放句柄还没回收）。
   正常关窗口不会看到，属于 headless 退出竞态，不影响运行。
-- **没做平衡微调**：没有真实试玩数据之前，改数值只是瞎调。留给 M4/试玩之后。
+- **没做平衡微调**：没有真实试玩数据之前，改数值只是瞎调。留给试玩之后。
 
 ### M2 验收记录
 
@@ -497,7 +498,7 @@ func save() -> void:
 | 村庄 | `village.png` 全图 + 十字街道移动（横 `y==65 & x∈[22,92]`，纵 `x∈{43,71} & y∈[34,90]`，步长 7/8） |
 | 建筑判定 | 6 个交互点，站位即刷新横幅（店名 / 校名 / “禁止入内”） |
 | 商店 | 两店各自 4 件货，货架高亮 + BUY/EXIT 光标 + 价格/金币；重复、满格、钱不够都有提示 |
-| 进度 | 胜利 → `Db.next_stage()`；重玩旧校 → 随机第 2/3 关，只给金币不推进 |
+| 进度 | 胜利 → `Db.nextStage()`；重玩旧校 → 随机第 2/3 关，只给金币不推进 |
 | 存档 | `save.cfg`：gold / stage / mana / cleared / bag（比原版多存 cleared 与 bag；位置见 §23） |
 | i18n | 新增 20 条文案，商店/村庄/菜单全部 `tr()` |
 
@@ -605,7 +606,7 @@ func save() -> void:
 | `doc/00-overview.md … xsi-sprite-skins.md` | `doc/00…07` | 同样的“编号分册 + 引用行号”写法 |
 | `doc/tools/as2_*.py`（反编译/常量池工具） | `doc/tools/java_class_probe.py` | 用于核对反编译歧义 |
 | `doc/README.md`（索引 + 可信度分级） | `doc/README.md` | 同上 |
-| `oldGame/Boxhead_2Play.swf` | `oldGame/SnowBallFight.jar` + `decompiled/` | 保留原始物证，便于复查 |
+| `oldGame/Boxhead_2Play.swf` | 原始 jar 不入库（体积 + 版权），只在本机保留 + `doc/08` 记录反编译方法 | 便于复查，但不随仓库分发 |
 | `code_design.md`（顶层设计） | 由 `doc/07-godot-port-plan.md` 承担 | 规模小得多，不需要单独的设计书 |
 | `_tools_backup/`、`_doc_backup/` | 不需要 | 那是对抗工具链变更的备份，本项目没有类似风险 |
 
@@ -1373,10 +1374,14 @@ drawImage(imgShadow, snow_x * 5 * 2, (snow_y * 7 + 4) * 2, 3);      // 英雄的
 drawImage(imgShadow, e_snow_x[b] * 2, (e_snow_y[b] * 6 + 17) * 2, 3); // 敌方雪球
 ```
 
-现在英雄球和敌方球都带阴影，跟随球移动、压在球下缘（两者 x 对齐，阴影中心比球心低约 6px，
-和原版一致）。球被移除时阴影一起 `queue_free`。
+现在英雄球和敌方球都带阴影，跟随球移动，两者 x 对齐；**距离不是固定的**：
 
-![雪球与阴影](images/m4-ball-shadow.png)
+- 英雄球：影子中心 `(row*7+4)*2`，球中心再往上 `snow_gap*2`。起手 `gap=3`（差 6 px），
+  到抛物线顶点随蓄力档升高（差 12 px 起），落到目标行回到 6 或 12 px。
+- 敌方球：影子中心 `(row*6+17)*2`，球中心 `(row*6+13-gap)*2`，两者差 `(4+gap)*2`，
+  随 `gap 0→10` 从 8 px 拉到 28 px。
+
+球被移除时阴影一起 `queue_free`。
 
 ### 32.2 敌人死亡后消失
 

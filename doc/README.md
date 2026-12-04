@@ -7,7 +7,7 @@
 
 | 项 | 路径 / 值 |
 |---|---|
-| 原始 jar | `oldgame/…Nokia-S40-240x320.zip` 里的 `SnowBallFight_NokiaS40_240x320_HD.jar`（277,029 B，默认不入库） |
+| 原始 jar | `SnowBallFight_NokiaS40_240x320_HD.jar`（277,029 B，**未入库**；本机在 `C:\Users\xunteng\Downloads\Snowball-Fight_J2ME_EN_SnowBallFight-HD-Nokia-S40-240x320\…\`） |
 | 清单 | 同目录 `…​.jad`（CLDC-1.1 / MIDP-2.0，MIDlet `SnowBallFight`） |
 | 类文件 | `SnowBallFight.class`（648 B）+ `GameScreen.class`（47,409 B） |
 | 反编译源码 | `GameScreen.java`，**2,693 行**（全部逻辑都在这一个类里） |
@@ -66,42 +66,20 @@
 | 05 | [05-progression.md](05-progression.md) | 村庄地图、四校解锁、关卡推进（含 off-by-one）、通关 | 做流程的人 |
 | 06 | [06-assets.md](06-assets.md) | 111 张图 + 8 个音效的清单与用途 | 做美术/资源的人 |
 | 07 | [07-godot-port-plan.md](07-godot-port-plan.md) | **Godot 重制方案**：目录、数据表、节点树、算法、里程碑 | 动手实现的人 |
+| 08 | [08-audit-2026-12-04.md](08-audit-2026-12-04.md) | **原版对照审核**：反编译方法、已修 bug、保留差异、验证记录 | 想知道“哪里还没对齐”的人 |
 
 ### 图片清单
 
-`doc/images/` 里一共 27 张截图/示意图。**只有 5 张随仓库发布**（两张示意图 + README 首页的三张），
-其余都是开发过程中逐帧对照原版的记录，已在 `.gitignore` 里排除 —— 本地留着，仓库里没有。
-所以正文里指向它们的图片链接在本机能看、在 GitHub 上会失效，这是有意为之。
+`doc/images/` 现在只随仓库发布 5 张（两张示意图 + README 首页三张）。
+早期逐帧对照的截图没有入库，正文里个别链接只在本机有效。
 
-| 文件 | 内容 | 用途 | 发布 |
-|---|---|---|---|
-| `grid-model.png` | 战斗空间示意（22 列 × 7 行），按绘制公式重建 | 示意图 | ✅ 发布 |
-| `village-map.png` | 村庄可行走区域与 6 个交互点 | 示意图 | ✅ 发布 |
-| `m0-battle.png` | M0 战斗原型实机 | 里程碑 | 🚫 仅本地 |
-| `m1-battle.png` | M1 完整战斗（中文界面） | 里程碑 | 🚫 仅本地 |
-| `m2-title.png` | 标题画面 | 首页用 | ✅ 发布 |
-| `m2-menu.png` | 新档菜单 | 已被 m4 版取代 | 🚫 仅本地 |
-| `m2-village.png` | 村庄 | 首页用 | ✅ 发布 |
-| `m2-shop.png` | 商店 | 已被 m4 版取代 | 🚫 仅本地 |
-| `m3-victory.png` | 胜负演出 | 首页用 | ✅ 发布 |
-| `m3-settings.png` | 设置页 | 已被 m4 版取代 | 🚫 仅本地 |
-| `m4-menu.png` | 主菜单（Play / Instructions / Configuration / Quit） | 逐帧校准 | 🚫 仅本地 |
-| `m4-config.png` | Configuration 四项 | 逐帧校准 | 🚫 仅本地 |
-| `m4-instructions.png` | 说明页：攻击道具（图标 + 说明） | 逐帧校准 | 🚫 仅本地 |
-| `m4-instructions-def.png` | 说明页：防御道具 | 逐帧校准 | 🚫 仅本地 |
-| `m4-pause.png` | 暂停菜单（5 项） | 逐帧校准 | 🚫 仅本地 |
-| `m4-shop.png` | 商店选中框（嵌套方框） | 逐帧校准 | 🚫 仅本地 |
-| `m4-village-all.png` | 四校全解锁的村庄 | 逐帧校准 | 🚫 仅本地 |
-| `m4-village-gold.png` | 村庄金币提示条（功能已在 §35 删除） | 已废弃 | 🚫 仅本地 |
-| `m4-stage-intro.png` | 开局 `STAGE N` 拼字 | 逐帧校准 | 🚫 仅本地 |
-| `m4-charge-bar.png` | 蓄力条按档位累积雪球 | 逐帧校准 | 🚫 仅本地 |
-| `m4-ball-shadow.png` | 飞行雪球与地面阴影 | 逐帧校准 | 🚫 仅本地 |
-| `m4-corpse.png` | 敌人倒地帧（消失前 10 tick） | 逐帧校准 | 🚫 仅本地 |
-| `m4-enemy-skin.png` | 第二种小怪外观 | 逐帧校准 | 🚫 仅本地 |
-| `m4-cutscene-win.png` | 胜利过场（V 手势 + 底部 HUD 保留） | 逐帧校准 | 🚫 仅本地 |
-| `m4-cutscene-lose.png` | 失败过场（画面拉黑到 HUD 上沿） | 逐帧校准 | 🚫 仅本地 |
-| `m4-cutscene-hold.png` | 胜利过场结尾停留 2 秒 | 逐帧校准 | 🚫 仅本地 |
-| `m4-reward.png` | 领奖画面（Good Job / Gold / press any key） | 逐帧校准 | 🚫 仅本地 |
+| 文件 | 内容 | 用途 |
+|---|---|---|
+| `grid-model.png` | 战斗空间示意（22 列 × 7 行），按绘制公式重建 | 示意图 |
+| `village-map.png` | 村庄可行走区域与 6 个交互点 | 示意图 |
+| `m2-title.png` | 标题画面 | 首页用 |
+| `m2-village.png` | 村庄 | 首页用 |
+| `m3-victory.png` | 胜负演出 | 首页用 |
 
 编码规范在仓库根的 [`code_design.md`](../code_design.md)，是重构与代码审查的唯一依据。
 
