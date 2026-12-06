@@ -1,0 +1,12 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://script/battle/snowball.gd" id="1_snowball"]
+[ext_resource type="Texture2D" path="res://assets/sprites/shadow0.png" id="2_shadow"]
+
+[node name="Snowball" type="Node2D"]
+script = ExtResource("1_snowball")
+
+[node name="shadow" type="Sprite2D" parent="."]
+texture = ExtResource("2_shadow")
+
+[node name="ball" type="Sprite2D" parent="."]

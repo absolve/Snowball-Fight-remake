@@ -246,7 +246,7 @@ Battle (Node2D)  ← script/battle/battle.gd
 ├── field             Node2D     # 虚拟坐标原点
 │   ├── snowField     ColorRect  # (0,50) 256×170 白色
 │   ├── enemies       Node2D     # 运行时实例化 enemy.tscn（小怪 + Boss 都挂这里）
-│   ├── projectiles   Node2D     # 双方雪球 + 命中特效
+│   ├── projectiles   Node2D     # 运行时实例化 snowball.tscn + 命中特效
 │   └── player        Player     # 实例化 player.tscn（自带 sprite / statusIcon）
 └── hud               CanvasLayer
     ├── topBar        Sprite2D   (ui.png @ 0,220)
@@ -769,7 +769,30 @@ Player 不知道敌人、关卡、HUD 的存在。
 
 Boss 换贴图只是 `sprite.sprite_frames = BOSS_FRAMES[bossId - 1]`，没有别的分支。
 
-### 19.3 更新全部走 `_physics_process`
+### 19.3 雪球独立成场景
+
+```text
+scene/battle/snowball.tscn   ← script/battle/snowball.gd（class_name Snowball）
+Snowball (Node2D)
+├── shadow   Sprite2D   # 本地 y = 球影距离，贴图 shadow0.png
+└── ball     Sprite2D   # 运行时按武器换贴图
+```
+
+根节点位置就是球心，影子距离用 `shadow.position.y` 表示：
+
+- 玩家球：`gap * 2`（起手 6px，蓄力越满越大）
+- 敌人球：`(4 + gap) * 2`（gap 从 0 涨到 10，距离 8→28px）
+
+| 归 Snowball | 归 Battle |
+|---|---|
+| 球体 / 影子绘制、弹道推进、gap 与横向漂移 | 关卡、刷怪、输入、HUD |
+| 命中/消失判定（`step()` 返回 `NONE/IMPACT/EXPIRED`） | 伤害结算、命中特效、胜负与清场 |
+| 玩家到 `lastRow` 命中；敌人 13 行命中、16 行消失 | 生成时决定列、力度、武器与漂移 |
+
+Battle 只持有 `Array[Snowball]`，每 tick 调一次 `step()`，据返回值结算；
+不再自己维护 `ball` / `shadow` 两个 Sprite。
+
+### 19.4 更新全部走 `_physics_process`
 
 `battle` / `player` / `enemy`（以及顺带的 `village` / `title`）不再用 `_process`：
 
@@ -780,7 +803,7 @@ Boss 换贴图只是 `sprite.sprite_frames = BOSS_FRAMES[bossId - 1]`，没有�
 > Godot 4 的 `is_action_just_pressed` 在 `_physics_process` 里同样正确
 > （内部区分 process / physics 两种帧计数），所以按键不会漏。
 
-### 19.4 胜利手势（v.png）已补上
+### 19.5 胜利手势（v.png）已补上
 
 查原版 `GameScreen.java:1187-1194`（screen 200）：
 
@@ -804,7 +827,7 @@ anchor `17` = `HCENTER | TOP`（MIDP：HCENTER=1, TOP=16；同一段里 `20` = `
 顺手修的两处结算期残留：玩家身上的冰/懵状态在 `setResult()` 里清掉，
 空中没落地的雪球在 `clearProjectiles()` 里清掉。
 
-### 19.5 校验
+### 19.6 校验
 
 `check_style.py` 0 问题（14 脚本 + 39 资源）、`check_i18n.py` 无缺失、
 import 无 Parse Error、回归测试全过（含"Boss 换了自己的 SpriteFrames"、
@@ -1111,7 +1134,7 @@ for index in range(shots.size() - 1, -1, -1):
 - 复现原崩溃场景：留 1 血敌人 + 一颗雪球，推进到结算 —— 不报错、`shots` 清空、进入 `Clear`
 - 复现失败场景：玩家 1 血 + 两颗敌方雪球 —— 不报错、`enemyShots` 清空、进入 `Defeat`
 
-## 26. 过场：主角全程可见 + 高潮补音（第八轮）
+## 26. 过场：主角可见性与胜利音效（第八轮）
 
 ### 26.1 主角只在 14/51 帧里出现
 
@@ -1138,31 +1161,28 @@ func drawWin() -> void:
 
 ![胜利过场第 45 帧](images/m4-cutscene-win.png)
 
-### 26.2 结算音效其实在播，但播早了
+### 26.2 胜利音效只播一次
 
-排查结论：**音效有播**。自动化测试里 `Audio.player.playing == true`、
-`stream == 0.wav`（4.07 秒）。问题在时机：
+原版 **只在进入 screen 201 时播一次** `MPlay(7)`（`GameScreen.java:1603`），
+`0.wav` 长 4.07 秒，第 41 帧左右播完；第 42 帧 VICTORY 横幅亮起时本来就没有声。
 
 | | 秒 | 画面 |
 |---|---|---|
 | 0.0 | 0.wav 开始播 | 战场定格 |
-| 4.07 | **0.wav 播完** | 刚好是第 41 帧 |
+| 4.07 | 0.wav 播完 | 刚好是第 41 帧 |
 | 4.2 | 静音 | **VICTORY 横幅亮起**（第 42 帧） |
 
-原版也是这样（`MPlay(7)` 在进入 screen 201 时播），所以高潮那一下本来就没声。
+之前的实现在第 42 帧用 `bannerShown` 信号**重播**了一次胜负音，
+于是同一段 4 秒音效在结算画面里响了两遍。现在已删掉这个信号和重播逻辑，
+保留原版的一次播放；横幅出现时是静音，和原版一致。
 
-修法：`BattleCutscene` 加一个 `bannerShown` 信号，在第 42 帧（失败第 91 帧）发出来，
-battle 收到后重播一次胜负音 —— 横幅亮起的那一下有声音，并且会一直延续到领奖画面。
-
-```gdscript
-if (mode == Mode.Win and step == 42) or (mode == Mode.Lose and step == 91):
-	bannerShown.emit()
-```
+过场帧间隔仍是原版的 `Thread.sleep(100L)`，即固定 10 Hz、51 帧 ≈ 5.1 秒，
+与 `Settings` 的速度档位无关。
 
 ### 26.3 校验
 
-7 项检查全过：过场开头 `playing`/`stream` 正确、51 帧里 39 帧画了主角
-（13 帧起全程）、横幅信号在第 42 帧 / 91 帧触发、之后正常进领奖画面。
+校验项：过场开头 `playing`/`stream` 正确、51 帧里英雄可见性符合当前实现、
+第 42 帧不再触发第二次 `Audio.play()`、之后正常进领奖画面。
 
 > 测试里踩了个坑：GDScript 的 lambda 是**按值捕获**局部变量，
 > 在 lambda 里改 `var fired = false` 外面看不到，得用成员变量。

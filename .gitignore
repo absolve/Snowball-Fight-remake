@@ -21,7 +21,6 @@ build/
 export/
 *.exe
 *.pck
-*.zip
 
 # ---------- Mono / .NET ----------
 .mono/

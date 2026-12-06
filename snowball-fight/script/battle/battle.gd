@@ -17,7 +17,6 @@ extends Node2D
 const HAND_OFFSET_X: float = 34.0
 const HAND_OFFSET_Y: float = 22.0
 
-const SHADOW: Texture2D = preload("res://assets/sprites/shadow0.png")
 const FX_HIT: Texture2D = preload("res://assets/sprites/bbang1.png")
 const FX_MISS: Texture2D = preload("res://assets/sprites/pok.png")
 const FX_EXPLODE: Texture2D = preload("res://assets/sprites/effect1.png")
@@ -36,6 +35,7 @@ const SPECIAL_SP: Array[Texture2D] = [
 ]
 
 const ENEMY_SCENE: PackedScene = preload("res://scene/battle/enemy.tscn")
+const SNOWBALL_SCENE: PackedScene = preload("res://scene/battle/snowball.tscn")
 const VILLAGE_SCENE: String = "res://scene/village/village.tscn"
 const TITLE_SCENE: String = "res://scene/boot/title.tscn"
 
@@ -64,8 +64,8 @@ var tickCount: int = 0
 var cycle: int = 21
 var enemies: Array[Enemy] = []
 var boss: Enemy = null
-var shots: Array[Dictionary] = []
-var enemyShots: Array[Dictionary] = []
+var shots: Array[Snowball] = []
+var enemyShots: Array[Snowball] = []
 
 # ---- 界面状态
 var pauseMode: bool = false
@@ -172,7 +172,6 @@ func _ready() -> void:
 	player.threw.connect(onPlayerThrew)
 	player.died.connect(onPlayerDied)
 	cutscene.finished.connect(onCutsceneFinished)
-	cutscene.bannerShown.connect(onBannerShown)
 
 	for index in slotHits.size():
 		slotHits[index].gui_input.connect(onSlotClicked.bind(index))
@@ -367,19 +366,10 @@ func fireEnemyShot(shooter: Enemy) -> void:
 	elif shooter.accurate and randi() % 4 == 1:
 		weaponId = 1 + randi() % 3
 
-	var sprite: Sprite2D = Sprite2D.new()
-	sprite.texture = Db.itemIcon(weaponId)
-	projectiles.add_child(sprite)
-	enemyShots.append({
-		"sprite": sprite,
-		"shadow": makeShadow(),
-		"x": shooter.col * 5.0,      # 设计坐标：1 列 = 5（与原版一致）
-		"row": float(shooter.row),
-		"drift": drift,
-		"gap": 0,
-		"top": true,
-		"weapon": weaponId,
-	})
+	var shot: Snowball = SNOWBALL_SCENE.instantiate()
+	projectiles.add_child(shot)
+	shot.setup_enemy(shooter.col, shooter.row, drift, weaponId)
+	enemyShots.append(shot)
 	shooter.playThrow()
 
 
@@ -388,41 +378,20 @@ func tickEnemyShots() -> void:
 		# checkPlayerHit 可能打死玩家 → 结算流程会把 enemyShots 整个清空
 		if index >= enemyShots.size():
 			continue
-		var shot: Dictionary = enemyShots[index]
-		shot.row = float(shot.row) + 1.0
-		shot.x = float(shot.x) + int(shot.drift)
-		# 原版 e_snow 的抛物线：gap 先 +2 到 10，再每 tick −1
-		if int(shot.gap) < 10 and bool(shot.top):
-			shot.gap = int(shot.gap) + 2
-			if int(shot.gap) >= 10:
-				shot.top = false
-		else:
-			shot.gap = maxi(0, int(shot.gap) - 1)
-		var ball: Sprite2D = shot.sprite
-		var ballPos: Vector2 = Vector2(float(shot.x) * 2.0,
-			(float(shot.row) * 6.0 + 13.0 - float(shot.gap)) * 2.0)
-		ball.position = ballPos
-		var shadow: Sprite2D = shot.get("shadow")
-		if shadow != null:
-			# 原版：影子固定在 (e_snow_y*6+17)*2，和球之间隔 (4+gap)*2 像素
-			shadow.position = Vector2(ballPos.x, (float(shot.row) * 6.0 + 17.0) * 2.0)
-
+		var shot: Snowball = enemyShots[index]
+		var result: Snowball.StepResult = shot.step()
 		var resolved: bool = false
-		if float(shot.row) == 13.0:
+		if result == Snowball.StepResult.IMPACT:
 			resolved = checkPlayerHit(shot)
-		if resolved or float(shot.row) >= 16.0:
-			if is_instance_valid(ball):
-				ball.queue_free()
-			freeShadow(shot)
-			if index < enemyShots.size():
-				enemyShots.remove_at(index)
+		if resolved or result == Snowball.StepResult.EXPIRED:
+			removeSnowball(enemyShots, index, shot)
 
 
 ## 返回 true 表示雪球已判定命中、应当移除
-func checkPlayerHit(shot: Dictionary) -> bool:
+func checkPlayerHit(shot: Snowball) -> bool:
 	if player.hp <= 0:
 		return false
-	if not Combat.hitsHero(float(shot.x), player.col, int(shot.drift)):
+	if not Combat.hitsHero(shot.x, player.col, shot.drift):
 		return false
 	# 原版无敌时仍然播受伤音效 + 震动，只是不扣血、不上状态（GameScreen.java:1864）
 	if Settings.invincible:
@@ -430,7 +399,7 @@ func checkPlayerHit(shot: Dictionary) -> bool:
 		if Settings.vibrationOn and OS.has_feature("mobile"):
 			Input.vibrate_handheld(80)
 		return true
-	var info: Dictionary = Combat.enemyHit(int(shot.weapon), schoolData.enemyDamage)
+	var info: Dictionary = Combat.enemyHit(shot.weapon, schoolData.enemyDamage)
 	player.takeHit(int(info.damage), str(info.status))
 	spawnFx(FX_HURT, Vector2(player.col * Db.balance.columnWidth, 156), 0.3)
 	Audio.play(Audio.Sfx.Hurt)
@@ -442,23 +411,9 @@ func checkPlayerHit(shot: Dictionary) -> bool:
 # ---- 英雄雪球
 
 func onPlayerThrew(real: int, weaponId: int) -> void:
-	var sprite: Sprite2D = Sprite2D.new()
-	sprite.texture = Db.itemIcon(weaponId)
-	projectiles.add_child(sprite)
-	var shadow: Sprite2D = makeShadow()
-	var shot: Dictionary = {
-		"sprite": sprite,
-		"shadow": shadow,
-		"col": player.col,
-		"row": 12.0,
-		"lastRow": float(9 - real),
-		# 原版 make_attack：抛物线顶点行；gap 先随上升 +3，越过顶点后再 -3
-		"topRow": float(10 - real / 2) if real % 2 == 0 else float(9 - real / 2),
-		"real": real,
-		"weapon": weaponId,
-		"gap": 3,
-	}
-	placeBall(shot)
+	var shot: Snowball = SNOWBALL_SCENE.instantiate()
+	projectiles.add_child(shot)
+	shot.setup_player(player.col, real, weaponId)
 	shots.append(shot)
 	Audio.play(Audio.Sfx.Throw)
 
@@ -468,50 +423,26 @@ func tickShots() -> void:
 		# resolveShot 可能打死最后一个敌人 → 结算流程会把 shots 整个清空
 		if index >= shots.size():
 			continue
-		var shot: Dictionary = shots[index]
-		shot.row = maxf(float(shot.row) - 1.0, float(shot.lastRow))
-		# 原版：高于顶点行时 snow_gap += 3，低于顶点行时 -= 3（可以变负）
-		if float(shot.row) > float(shot.topRow):
-			shot.gap = int(shot.gap) + 3
-		elif float(shot.row) < float(shot.topRow):
-			shot.gap = int(shot.gap) - 3
-		placeBall(shot)
-		if float(shot.row) <= float(shot.lastRow):
+		var shot: Snowball = shots[index]
+		if shot.step() == Snowball.StepResult.IMPACT:
 			resolveShot(shot)
-			var ball: Sprite2D = shot.sprite
-			if is_instance_valid(ball):
-				ball.queue_free()
-			freeShadow(shot)
-			if index < shots.size():
-				shots.remove_at(index)
+			removeSnowball(shots, index, shot)
 
 
-## 雪球底下的影子（原版 `imgShadow` = shadow0.png 14×8，绘制锚点是**中心**）
-func makeShadow() -> Sprite2D:
-	var shadow: Sprite2D = Sprite2D.new()
-	shadow.texture = SHADOW
-	projectiles.add_child(shadow)
-	return shadow
+func removeSnowball(list: Array[Snowball], index: int, shot: Snowball) -> void:
+	if index < list.size() and list[index] == shot:
+		list.remove_at(index)
+	if is_instance_valid(shot) and not shot.is_queued_for_deletion():
+		shot.queue_free()
 
 
-func placeBall(shot: Dictionary) -> void:
-	var ball: Sprite2D = shot.sprite
-	var posX: float = int(shot.col) * Db.balance.columnWidth
-	# 原版：影子在 (snow_y*7+4)*2，球在影子中心上方 snow_gap*2 像素
-	var baseY: float = float(shot.row) * 14.0 + 8.0
-	ball.position = Vector2(posX, baseY - float(shot.gap) * 2.0)
-	var shadow: Sprite2D = shot.get("shadow")
-	if shadow != null:
-		shadow.position = Vector2(posX, baseY)
-
-
-func resolveShot(shot: Dictionary) -> void:
+func resolveShot(shot: Snowball) -> void:
 	var data: BalanceData = Db.balance
-	var weaponId: int = int(shot.weapon)
+	var weaponId: int = shot.weapon
 	var damage: int = Combat.shotDamage(weaponId, data.heroDamage)
 	var statusInfo: Dictionary = Combat.shotStatus(weaponId)
-	var real: int = int(shot.real)
-	var shotCol: int = int(shot.col)
+	var real: int = shot.real
+	var shotCol: int = shot.col
 	# 附魔随这颗雪球结算掉（原版在 check_ppang 末尾清 wp）
 	player.consumeWeapon()
 
@@ -540,7 +471,7 @@ func resolveShot(shot: Dictionary) -> void:
 			Audio.play(Audio.Sfx.Hit)
 			return
 
-	spawnFx(FX_MISS, Vector2(shotCol * data.columnWidth, float(shot.row) * 14.0 + 8.0), 0.3)
+	spawnFx(FX_MISS, Vector2(shotCol * data.columnWidth, shot.row * 14.0 + 8.0), 0.3)
 
 
 # ---- 道具
@@ -684,12 +615,11 @@ func buildSpecialSnapshot() -> void:
 		boss_copy.position = boss.position
 		specialSnapshot.add_child(boss_copy)
 	for shot in enemyShots:
-		var ball: Sprite2D = shot.get("sprite")
-		if not is_instance_valid(ball):
+		if not is_instance_valid(shot):
 			continue
 		var ball_copy: Sprite2D = Sprite2D.new()
-		ball_copy.texture = ball.texture
-		ball_copy.position = ball.position
+		ball_copy.texture = shot.ball_texture()
+		ball_copy.position = shot.ball_position()
 		specialSnapshot.add_child(ball_copy)
 	specialHero.texture = player.sprite.sprite_frames.get_frame_texture(&"idle", 0)
 	specialHero.position = player.position
@@ -894,13 +824,6 @@ func scheduleExit(didWin: bool) -> void:
 	Audio.play(Audio.Sfx.Win if didWin else Audio.Sfx.Lose)
 
 
-## 横幅出现的那一刻再补一次胜负音：
-## 原版在过场开始就播（0.wav 4.07 秒），第 42 帧 VICTORY 横幅亮起时早就播完了，
-## 所以结算的高潮是无声的。这里在横幅出现时重播，保证那一下有声音。
-func onBannerShown() -> void:
-	Audio.play(Audio.Sfx.Win if won else Audio.Sfx.Lose)
-
-
 ## 过场播完 → 原版 screen 300 的领奖画面，按任意键才回村庄；
 ## 如果是刚打通最后一关，先插一张 screen 1000 的通关图。
 func onCutsceneFinished() -> void:
@@ -931,22 +854,14 @@ func showReward() -> void:
 	rewardHint.text = tr("REWARD_PRESS")
 
 
-func freeShadow(shot: Dictionary) -> void:
-	var shadow: Sprite2D = shot.get("shadow")
-	if shadow != null and is_instance_valid(shadow):
-		shadow.queue_free()
-
-
 func clearProjectiles() -> void:
 	for shot in shots:
-		var ball: Sprite2D = shot.sprite
-		ball.queue_free()
-		freeShadow(shot)
+		if is_instance_valid(shot):
+			shot.queue_free()
 	shots.clear()
 	for shot in enemyShots:
-		var ball: Sprite2D = shot.sprite
-		ball.queue_free()
-		freeShadow(shot)
+		if is_instance_valid(shot):
+			shot.queue_free()
 	enemyShots.clear()
 
 

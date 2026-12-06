@@ -8,8 +8,6 @@ extends Node2D
 ## 所以这里也按 10 Hz 走，和 [Settings] 的 Speed 档位无关。
 
 signal finished
-## 结算横幅出现的那一刻（胜利第 42 帧 / 失败第 91 帧），用来补一次音效
-signal bannerShown
 
 enum Mode { None, Win, Lose }
 
@@ -81,8 +79,6 @@ func advanceStep() -> void:
 	if mode == Mode.None or holding:
 		return
 	step += 1
-	if (mode == Mode.Win and step == 42) or (mode == Mode.Lose and step == 91):
-		bannerShown.emit()
 	queue_redraw()
 	if mode == Mode.Win and step > WIN_STEPS:
 		holding = true
