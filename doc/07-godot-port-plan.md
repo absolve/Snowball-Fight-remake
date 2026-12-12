@@ -69,14 +69,7 @@ Snowball-Fight-remake/            ← 仓库根
 > 数据层已经可用：`Db.balance.heroHp`、`Db.stage(13).bossHp`、`Db.item(3).status`、
 > `Db.nextStage(14)`。启动时会自动校验并在有问题时 `push_error`（见 §5.2）。
 
-素材已经就位（命令留作记录，换机器时用）：
-
-```powershell
-$src = '<原版解包目录>'          # 放 .png / .wav 的那个文件夹
-$proj = '.\snowball-fight'
-Copy-Item "$src\*.png" -Destination "$proj\assets\sprites\"
-Copy-Item "$src\*.wav" -Destination "$proj\assets\audio\"
-```
+素材已经就位；原版的 PNG / WAV 按文件名放进对应资源目录即可。
 
 ## 4. 分辨率与缩放
 
@@ -697,7 +690,7 @@ hint.text = "%s · %s" % [tr("HINT_STAGE") % stage_id, tr("HINT_CONTROLS")]
 ## 18. 编码规范与重构记录
 
 规范落在仓库根的 [`code_design.md`](../code_design.md)，是本项目**唯一**的编码依据
-（改编自 `E:oxHead-remake\code_design.md`）。2026-11-26 按它做了一次全量重构。
+（改编自参考项目的 `code_design.md`）。2026-11-26 按它做了一次全量重构。
 
 ### 18.1 改了什么
 
@@ -1410,22 +1403,21 @@ e_t_num--;           // 存活计数 -1
 
 ![尸体（倒地帧）](images/m4-corpse.png)
 
-### 32.3 过场：主角不再"短暂消失"，结尾也不再一闪而过
+### 32.3 过场：主角可见性与时长对齐
 
 两个毛病其实是同一段代码造成的：
 
 1. `drawWin()` 原来只在 `step >= 13` 才画主角，前 13 帧（1.3 秒）白底和人都没有 →
    看起来就是"玩家短暂消失再出现"。现在**从第 0 帧就画主角**，白底仍只留在 13–26。
-2. 过场播完立刻 `change_scene_to_file` 切村庄，VICTORY 横幅只亮了 0.9 秒。
-   现在加了一个 `HOLD_SECONDS = 2.0` 的停留阶段：播完后停在最后一帧 2 秒再回村庄。
-
-![过场停留](images/m4-cutscene-hold.png)
+2. 之前为了延长 VICTORY 的显示时间，加过 `HOLD_SECONDS = 2.0` 的停留阶段。
+   原版 screen 200 播完 51 帧就直接进 screen 300，没有停留；现在改回
+   `HOLD_SECONDS = 0.0`，总时长与原版一致（约 5.1 秒）。
 
 ### 32.4 校验
 
 21 项检查全过：英雄球/敌方球都带 `shadow0.png` 且位置在球下方、
 死亡后尸体保留 `DEATH_TICKS` 帧再消失、尸体没消失前 `phase` 一直是 `Play`、
-消失后立刻 `Clear`、过场从 `step = 0` 就在、播完进入 `holding` 且 2 秒后才结束。
+消失后立刻 `Clear`、过场从 `step = 0` 就在、播完不再额外停留。
 
 ## 33. 村庄回主菜单（第十五轮）
 
@@ -1861,3 +1853,4 @@ git rm --cached doc/images/m0-battle.png doc/images/m1-battle.png `
 就变成只有本地有脚本的人能做 —— 这是有意的取舍，两个脚本是给本仓库维护者用的。
 §42.2 列的那 8 组源码（`stage_intro.gd` / `cutscene.gd` / `game_paths.gd` 等）一个都不能少，
 否则 clone 下来跑不起来。
+

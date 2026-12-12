@@ -15,8 +15,8 @@ const WIN_STEPS: int = 51
 const LOSE_STEPS: int = 101
 ## 动画帧间隔，固定 0.1 秒（原版 `Thread.sleep(100L)`）
 const FRAME_SECONDS: float = 0.1
-## 播完之后停在最后一帧多久再回村庄（否则 VICTORY 一闪就没了）
-const HOLD_SECONDS: float = 2.0
+## 原版播完最后一帧就直接进 screen 300，这里不额外停留
+const HOLD_SECONDS: float = 0.0
 ## 战场底部：偶数行黑条 0..210 + 奇数行 10..220 铺满 0..220，
 ## 220 以下是 HUD / SNOWBALL FIGHT 横幅，要保持不动
 const FIELD_BOTTOM: float = 220.0
